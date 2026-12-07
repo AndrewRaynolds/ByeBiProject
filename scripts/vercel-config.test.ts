@@ -29,3 +29,14 @@ describe("Vercel deployment routing", () => {
     expect(headers["Cache-Control"]).toBe("no-cache");
   });
 });
+
+const previewEnv = { VERCEL_API_MODE: "readonly-preview", VERCEL_ENV: "preview",
+  MERCHANDISE_SALES_MODE: "disabled", PRINTFUL_CONFIRM_ORDERS: "false",
+  TRANSACTIONAL_EMAIL_MODE: "disabled", NEWSLETTER_EMAIL_MODE: "disabled" };
+
+it("selects a local function only for an explicitly guarded read-only preview", () => {
+  expect(createVercelConfig(previewEnv).routes[0].dest).toBe("/__byebi_api");
+  expect(() => createVercelConfig({ ...previewEnv, VERCEL_ENV: "production" })).toThrow("restricted");
+  expect(() => createVercelConfig({ ...previewEnv, MERCHANDISE_SALES_MODE: "live" })).toThrow("MERCHANDISE_SALES_MODE");
+  expect(() => createVercelConfig({ ...env, VERCEL_API_MODE: "unknown" })).toThrow("Unknown");
+});

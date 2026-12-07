@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { log } from "./vite";
+import { log } from "./log";
 import { requestObservability } from "./requestObservability";
 
-vi.mock("./vite", () => ({ log: vi.fn() }));
+vi.mock("./log", () => ({ log: vi.fn() }));
 
 describe("request observability", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -49,12 +49,12 @@ describe("request observability", () => {
     expect(res.once).not.toHaveBeenCalled();
   });
 
-  it("redacts public trip tokens from completion logs", () => {
+  it.each(["/api/shared-trips/", "/api/SHARED-TRIPS/"])("redacts tokens after mounted routing for %s", (prefix) => {
     let finish: (() => void) | undefined;
     const recognizableToken = "recognizable-secret-trip-token";
     const req = {
       method: "GET",
-      path: `/api/shared-trips/${recognizableToken}`,
+      path: `${prefix}${recognizableToken}`,
     } as any;
     const res = {
       statusCode: 200,
@@ -65,6 +65,7 @@ describe("request observability", () => {
     } as any;
 
     requestObservability(req, res, vi.fn());
+    req.path = `/${recognizableToken}`; // Express strips the mounted /api prefix.
     finish?.();
 
     const loggedMessage = vi.mocked(log).mock.calls[0]?.[0];

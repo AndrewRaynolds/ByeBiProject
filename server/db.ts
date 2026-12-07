@@ -13,7 +13,12 @@ export function createDatabase(databaseUrl: string): DatabaseConnection {
   const pool = new Pool({
     connectionString: databaseUrl,
     ssl: { rejectUnauthorized: false },
-    max: 5,
+    max: process.env.VERCEL_API_MODE === "readonly-preview" ? 1 : 5,
+    ...(process.env.VERCEL_API_MODE === "readonly-preview" ? {
+      connectionTimeoutMillis: 5_000,
+      idleTimeoutMillis: 1_000,
+      allowExitOnIdle: true,
+    } : {}),
   });
 
   return {

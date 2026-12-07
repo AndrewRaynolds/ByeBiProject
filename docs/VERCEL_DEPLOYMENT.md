@@ -1,8 +1,10 @@
-# Vercel migration: frontend plus separate Node API
+# Vercel migration: production proxy and read-only API preview
 
-Status: implementation prepared for preview; no Vercel project, backend host, DNS,
-production deployment or shutdown is implied by this document. GitHub `main` remains
-canonical. Replit remains the current runtime until the gates below pass.
+Status (2026-12-07): https://byebi.vercel.app serves the Vercel frontend and still
+proxies production APIs to https://byebi.replit.app. GitHub `main` remains canonical;
+this branch/PR is not merged. Replit stays active. Only free actions are authorized:
+no paid plans, trials, paid AI calls, real payments, fulfillment or email sends.
+The expired byebi.it domain is not renewed or used as a new deployment target.
 
 ## Runtime decision and audit
 
@@ -21,13 +23,14 @@ Reviewed against main `80434a1` (2026-11-19), including AGENTS, PRD and Architec
 
 Express support on Vercel alone is insufficient evidence of application compatibility.
 A complete serverless conversion would need explicit worker scheduling, startup-job
-ownership, connection budgeting and shared rate-limit storage. Those changes are outside
-this migration. The selected target is **Vercel frontend + persistent Node API outside
-Replit**. Replit can temporarily be that API origin, but that stage is not a completed
+ownership, connection budgeting and shared rate-limit storage. The production baseline remains **Vercel frontend + persistent Node API outside
+Replit**, subject to selecting a suitable free host. The optional read-only function
+below tests a limited serverless path without claiming production compatibility. Replit can temporarily be that API origin, but that stage is not a completed
 Replit exit. Password reset and confirmation resend now return to the current frontend origin
 instead of hard-coded byebi.it, allowing isolated preview QA. No product features,
-commerce switches are changed. The CI audit required two scoped transitive security
-patches: `qs` 6.16.1 and `follow-redirects` 1.16.3; no framework upgrade was made.
+production commerce switches are changed. The CI audit required two scoped transitive security
+patches: `qs` 6.16.1 and `follow-redirects` 1.16.3; the later API Preview also
+updates locked `ws` to 8.23.1 for GHSA-37g9-w4hg-h9qr. No framework upgrade was made.
 
 ## Build and routing
 
@@ -41,7 +44,8 @@ otherwise those tests fail as soon as their fixture travel dates pass.
 
 Leave Output Directory unset: the build emits `.vercel/output/config.json` and
 `.vercel/output/static` using the Build Output API. Do not set output to `dist/public`,
-which would omit the generated proxy routing. There are no Vercel API functions.
+which would omit the generated routing. The default build has no Vercel API functions.
+Only the explicit read-only Preview mode below emits one.
 The legacy `npm run build` / `npm start` remains available for the Node host and Replit.
 Install the full dependency tree: the current Node entry imports Vite/configuration.
 
@@ -58,6 +62,64 @@ API caching is disabled, including external-rewrite caching. Static frontend pag
 reuse the existing production CSP (including a custom Supabase origin), frame blocking,
 HTTPS and content-type protections. Browser requests remain same-origin, so no broad
 CORS rule or client API-base rewrite is needed.
+
+## Optional native API: protected read-only Preview
+
+Set `VERCEL_API_MODE=readonly-preview` **only in Preview**, with
+`MERCHANDISE_SALES_MODE=disabled`, `PRINTFUL_CONFIRM_ORDERS=false`,
+`TRANSACTIONAL_EMAIL_MODE=disabled` and `NEWSLETTER_EMAIL_MODE=disabled`.
+Build and runtime both reject Production or unsafe modes. Production keeps
+`API_BACKEND_ORIGIN` and the existing proxy; do not promote this Preview.
+
+The build bundles `server/vercelHandler.ts` into a Node.js 24 streaming function
+using Build Output API v3. `/api` terminates at the function; static assets and SPA
+routing remain separate. `shouldAddHelpers=false` keeps incoming bodies unparsed.
+`server/apiApp.ts` shares Express routes and middleware with the existing standalone
+entry. The original process still owns listen, shutdown, Stripe migrations/backfill
+and the email worker. None of those start in the function; Vite and local env files
+are excluded from its bundle. Raw Stripe body handling is regression-tested on the
+standalone app, but Stripe routes are blocked in this Preview.
+
+All Stripe, Printful, merchandise and newsletter endpoints are disabled, including
+GETs that may reconcile orders or change subscriptions. Non-read methods are blocked
+before route execution. The only POST exception is a validated deterministic
+`plannerAction` SSE request; ordinary OpenAI chat and AI proposals remain blocked.
+Analytics writes, saved-trip changes, expenses and link previews are also blocked.
+Reads retain existing bearer authentication and ownership checks. Every API response
+is `no-store`; unknown API routes return JSON 404. This is intentionally incomplete
+product QA: buttons that save, generate AI text or purchase will fail safely.
+
+Preview uses the existing Supabase DB with application-level write guards, **not a
+separate read-only database role**. Never use it for writable QA. The function pool
+has max 1 connection per instance, a five-second connection timeout and one-second
+idle cleanup; concurrent instances still need a separate global connection budget.
+Existing rate and concurrency limits remain per instance, so this mode must stay
+protected. No worker, scheduled task, migration or provider endpoint is activated.
+
+Preview requires the explicit Node credentials in the inventory below because the
+existing production validator still requires them even when provider routes are
+blocked. Keep them Preview-scoped and sensitive; never pull or print their values.
+Do not copy Replit identity/connector variables: the function rejects them.
+`APP_BASE_URL` is derived from the deployment's `VERCEL_URL`. Supply the existing
+public `AVIASALES_PARTNER_ID`; flight search only builds an external handoff URL.
+`API_BACKEND_ORIGIN` is ignored in this mode. Browser Supabase values remain public
+build variables. A direct Supabase IPv6 database URL may need replacement with its
+supported connection pooler URL; make that change in Preview only if connectivity
+fails, without disclosing the password.
+
+CI verifies both builds and cold-starts the actual function bundle with synthetic
+credentials, blocked external sockets and a temporary loopback HTTP listener. It
+checks local routing, disabled operations and deterministic SSE. After deployment,
+`/api/health` must return `runtime: vercel-readonly-preview`, `/api/ready` must verify
+DB connectivity, unknown API routes must return JSON, and guarded routes must return
+503. Keep Vercel Authentication enabled; test protected URLs with authenticated
+`vercel curl`. Do not disable protection to make automated smoke tests pass.
+
+Full production serverless activation requires an isolated writable QA environment,
+explicit ownership of one-time Stripe startup jobs and durable email retries,
+sandbox webhook signatures/replays, shared abuse limits, pool sizing and real visitor
+IP verification. No free scheduler or paid service has been provisioned. The existing
+production proxy and Replit are the rollback until those gates and browser QA pass.
 
 ## Environment ownership
 
@@ -92,9 +154,9 @@ Keep all existing merchandise, Printful and email modes; activation is a separat
 - Vite's Replit theme plugin is still needed for generated styling; runtime overlay is
   bundled by the existing config; cartographer runs only in Replit development.
   They are build-time dependencies here, not Replit hosting requirements.
-- Confirm whether the existing DATABASE_URL is a Replit-owned database. If so, export/
-  restore and validate it on independently owned PostgreSQL before shutdown. Supabase Auth
-  does not prove all application or Stripe tables are already in Supabase PostgreSQL.
+- The user confirmed DATABASE_URL points to Supabase; the connected project contains
+  the application tables. Preserve that database and validate all required tables and
+  connection access before shutdown; no production migration is part of this change.
 
 ## User activation and release gates
 

@@ -273,12 +273,21 @@ CI runs `npm run verify` on pull requests and pushes to `main` with Node.js 20.
 
 GitHub `main` is canonical. Replit remains the deployed runtime until migration QA and cutover.
 
-The prepared Vercel target serves the Vite frontend as static Build Output API v3
-assets and proxies `/api` to a separate persistent Node/Express origin. The API keeps
-SSE, raw Stripe webhooks, database connections, startup sync and the periodic email
-worker. No Express serverless compatibility is assumed. See
-[VERCEL_DEPLOYMENT.md](VERCEL_DEPLOYMENT.md) for configuration, environment ownership,
-API-host activation, QA gates and rollback. This preparation does not move production.
+The Vercel frontend at https://byebi.vercel.app serves static Build Output API v3
+assets and currently proxies `/api` to Replit. The persistent API owns SSE, raw Stripe
+webhooks, startup sync and the periodic email worker. GitHub PR integration remains
+separate from deployments; no production cutover or Replit shutdown is implied.
+
+An explicit `VERCEL_API_MODE=readonly-preview` build can instead route `/api` to a
+Node.js 24 streaming function. Shared `createApiApp` assembles Express middleware and
+routes; the standalone `server/index.ts` alone owns listen, startup jobs and workers.
+The function rejects Production and unsafe provider modes. Provider routes and all
+mutations are blocked except validated deterministic planner SSE, without OpenAI.
+It uses existing owner-scoped reads and database access, with max one pooled connection
+per instance. Application guards do not make the database role read-only. Protected
+Preview QA is required; shared abuse limits, connection budgets, durable background
+work and isolated writable/sandbox commerce QA remain production release gates.
+See [VERCEL_DEPLOYMENT.md](VERCEL_DEPLOYMENT.md) for environments, limitations and rollback.
 
 ```text
 feature branch -> pull request -> CI/review -> main -> Replit sync -> manual republish

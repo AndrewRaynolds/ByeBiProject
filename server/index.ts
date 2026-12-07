@@ -1,108 +1,14 @@
 import "dotenv/config";
-import express, { type Request, Response, NextFunction } from "express";
-import { registerRoutes } from "./routes";
+import { createApiApp } from "./apiApp";
 import { setupVite, serveStatic, log } from "./vite";
-import { runMigrations } from 'stripe-replit-sync';
-import { getManagedStripeWebhookUrl, getStripeSync, hasStripeCredentials } from './stripeClient';
-import { WebhookHandlers } from './webhookHandlers';
-import {
-  aiConcurrencyLimiter,
-  aiLimiter,
-  apiLimiter,
-  commerceLimiter,
-  webhookLimiter,
-  analyticsLimiter,
-  newsletterLimiter,
-} from "./security";
+import { runMigrations } from "stripe-replit-sync";
+import { getManagedStripeWebhookUrl, getStripeSync, hasStripeCredentials } from "./stripeClient";
 import { storage } from "./storage";
-import { createHttpSecurityMiddleware } from "./httpSecurity";
 import { validateRuntimeEnvironment } from "./runtimeConfig";
-import { getTransactionalEmailStatus, startTransactionalEmailWorker } from "./services/transactionalEmail";
-import { getNewsletterDeliveryStatus } from "./services/newsletterEmail";
-import { requestObservability } from "./requestObservability";
+import { startTransactionalEmailWorker } from "./services/transactionalEmail";
 import { getSafeErrorMetadata } from "./safeError";
 
-const app = express();
-
 let isShuttingDown = false;
-
-app.set("trust proxy", 1);
-app.disable("x-powered-by");
-app.use(createHttpSecurityMiddleware());
-app.use(requestObservability);
-
-// Stripe webhook route MUST be registered BEFORE express.json()
-// Stripe integration (connector: Stripe)
-app.post(
-  '/api/stripe/webhook',
-  webhookLimiter,
-  express.raw({ type: 'application/json' }),
-  async (req, res) => {
-    const signature = req.headers['stripe-signature'];
-    if (!signature) {
-      return res.status(400).json({ error: 'Missing stripe-signature' });
-    }
-
-    try {
-      const sig = Array.isArray(signature) ? signature[0] : signature;
-      if (!Buffer.isBuffer(req.body)) {
-        console.error('STRIPE WEBHOOK ERROR: req.body is not a Buffer');
-        return res.status(500).json({ error: 'Webhook processing error' });
-      }
-      await WebhookHandlers.processWebhook(req.body as Buffer, sig);
-      res.status(200).json({ received: true });
-    } catch (error: any) {
-      console.error('Webhook error', {
-        requestId: req.requestId,
-        ...getSafeErrorMetadata(error),
-      });
-      res.status(400).json({ error: 'Webhook processing error' });
-    }
-  }
-);
-
-// Now apply JSON middleware for all other routes
-app.use(express.json({ limit: "100kb" }));
-app.use(express.urlencoded({ extended: false, limit: "100kb" }));
-app.get("/api/health", (_req, res) => {
-  res.status(200).json({
-    status: "ok",
-    uptimeSeconds: Math.floor(process.uptime()),
-  });
-});
-
-app.get("/api/ready", async (_req, res) => {
-  if (isShuttingDown) {
-    return res.status(503).json({ status: "shutting_down" });
-  }
-
-  try {
-    await storage.healthCheck();
-    res.status(200).json({
-      status: "ready",
-      persistence:
-        process.env.CRITICAL_DATA_PERSISTENCE === "database"
-          ? "database"
-          : "memory",
-      email: {
-        orderConfirmations: getTransactionalEmailStatus(),
-        newsletter: getNewsletterDeliveryStatus(),
-      },
-    });
-  } catch (error) {
-    console.error("Readiness check failed", getSafeErrorMetadata(error));
-    res.status(503).json({ status: "unavailable" });
-  }
-});
-
-app.use("/api", apiLimiter);
-app.use("/api/chat", aiConcurrencyLimiter, aiLimiter);
-app.use("/api/generate-itinerary", aiLimiter);
-app.use("/api/stripe", commerceLimiter);
-app.use("/api/printful", commerceLimiter);
-app.use("/api/admin/merchandise", commerceLimiter);
-app.use("/api/analytics", analyticsLimiter);
-app.use("/api/newsletter", newsletterLimiter);
 
 async function initStripe() {
   const databaseUrl = process.env.DATABASE_URL;
@@ -149,20 +55,7 @@ async function startServer() {
   validateRuntimeEnvironment(process.env);
   await initStripe();
 
-  const server = await registerRoutes(app);
-
-  app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
-    const status = err.status || err.statusCode || 500;
-    const message =
-      status >= 500 && app.get("env") === "production"
-        ? "Internal Server Error"
-        : err.message || "Internal Server Error";
-
-    console.error("Unhandled request error", getSafeErrorMetadata(err));
-    if (!res.headersSent) {
-      res.status(status).json({ message });
-    }
-  });
+  const { app, server } = await createApiApp({ isShuttingDown: () => isShuttingDown });
 
   if (app.get("env") === "development") {
     await setupVite(app, server);
