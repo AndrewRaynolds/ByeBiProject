@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertVercelPreviewTarget, validateVercelPreviewEnvironment } from "./vercelPreview";
+import { assertVercelPreviewTarget, validateVercelPreviewEnvironment, getPreviewDatabaseFailure } from "./vercelPreview";
 
 const env = {
   VERCEL_API_MODE: "readonly-preview", VERCEL_ENV: "preview", VERCEL_URL: "candidate.vercel.app",
@@ -26,5 +26,16 @@ describe("Vercel read-only API runtime", () => {
   });
   it("rejects Replit managed credential fallback", () => {
     expect(() => assertVercelPreviewTarget({ ...env, REPL_IDENTITY: "offline" })).toThrow("Replit connector");
+  });
+});
+
+describe("Preview database diagnostics", () => {
+  it("reports only allowlisted codes through wrapped errors", () => {
+    expect(getPreviewDatabaseFailure({ message: "secret SQL", cause: { code: "ENETUNREACH", message: "secret URL" } })).toBe("ENETUNREACH");
+    expect(getPreviewDatabaseFailure({ code: "28P01" })).toBe("28P01");
+    expect(getPreviewDatabaseFailure({ code: "secret-value", message: "secret URL" })).toBe("UNCLASSIFIED");
+    expect(getPreviewDatabaseFailure(null)).toBe("UNCLASSIFIED");
+    const cycle: { cause?: unknown } = {}; cycle.cause = cycle;
+    expect(getPreviewDatabaseFailure(cycle)).toBe("UNCLASSIFIED");
   });
 });

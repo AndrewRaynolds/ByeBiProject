@@ -8,7 +8,7 @@ import { getTransactionalEmailStatus } from "./services/transactionalEmail";
 import { getNewsletterDeliveryStatus } from "./services/newsletterEmail";
 import { requestObservability } from "./requestObservability";
 import { getSafeErrorMetadata } from "./safeError";
-import { previewMutationGuard, previewProviderGuard } from "./vercelPreview";
+import { previewMutationGuard, previewProviderGuard, getPreviewDatabaseFailure } from "./vercelPreview";
 
 // Only the standalone entry owns listen(), startup jobs, signals and interval workers.
 export async function createApiApp(options: { isShuttingDown?: () => boolean; previewReadOnly?: boolean } = {}) {
@@ -82,7 +82,10 @@ export async function createApiApp(options: { isShuttingDown?: () => boolean; pr
         },
       });
     } catch (error) {
-      console.error("Readiness check failed", getSafeErrorMetadata(error));
+      console.error("Readiness check failed", {
+        ...getSafeErrorMetadata(error),
+        ...(options.previewReadOnly ? { connectionFailure: getPreviewDatabaseFailure(error) } : {}),
+      });
       res.status(503).json({ status: "unavailable" });
     }
   });

@@ -44,3 +44,15 @@ export const previewMutationGuard: RequestHandler = (req, res, next) => {
   if (req.method === "POST" && /^\/api\/chat\/openai-stream\/?$/i.test(req.path) && req.body?.plannerAction) return next();
   return res.status(503).json({ code: "PREVIEW_READ_ONLY", message: "Writes and paid AI calls are disabled in this preview" });
 };
+
+// A bounded diagnostic for Preview logs; never log raw pg messages, SQL or URLs.
+export function getPreviewDatabaseFailure(error: unknown): string {
+  const allowed = new Set(["28P01", "28000", "3D000", "53300", "ENETUNREACH", "EHOSTUNREACH", "ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "ETIMEDOUT", "SELF_SIGNED_CERT_IN_CHAIN", "DEPTH_ZERO_SELF_SIGNED_CERT", "CERT_HAS_EXPIRED", "UNABLE_TO_VERIFY_LEAF_SIGNATURE"]);
+  let current = error;
+  for (let depth = 0; depth < 4 && current && typeof current === "object"; depth++) {
+    const item = current as { code?: unknown; cause?: unknown };
+    if (typeof item.code === "string" && allowed.has(item.code)) return item.code;
+    current = item.cause;
+  }
+  return "UNCLASSIFIED";
+}
