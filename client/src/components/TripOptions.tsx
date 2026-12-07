@@ -1,3 +1,4 @@
+import { coreEdition } from "@/lib/coreEdition";
 import { useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -277,6 +278,7 @@ export default function TripOptions({ tripId, destinations = [] }: { tripId: num
                   <Input id="trip-option-url" type="url" required maxLength={2048} value={draft.url}
                     placeholder="https://..." onChange={(e) => update({ url: e.target.value })}
                     onPaste={(e) => {
+                      if (coreEdition) return;
                       const pasted = e.clipboardData.getData("text").trim();
                       if (tripOptionUrlSchema.safeParse(pasted).success) {
                         // Apply exactly the URL being previewed, including replacement pastes.
@@ -286,11 +288,11 @@ export default function TripOptions({ tripId, destinations = [] }: { tripId: num
                       }
                     }}
                     className={`${fieldStyles} mt-0 min-w-0 flex-1`} />
-                  <Button type="button" variant="outline" disabled={preview.isPending || !draft.url.trim()}
+                  {!coreEdition && <Button type="button" variant="outline" disabled={preview.isPending || !draft.url.trim()}
                     onClick={() => startPreview(draft.url)}>
                     <Link2 className="mr-2 h-4 w-4" />
                     {preview.isPending ? t("tripOptions.loading") : t("tripOptions.getPreview")}
-                  </Button>
+                  </Button>}
                 </div>
                 {previewError && <p role="status" className="text-sm text-amber-800">{previewError}</p>}
               </div>

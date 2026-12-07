@@ -1,3 +1,4 @@
+import { coreEdition } from "@/lib/coreEdition";
 import { memo, useEffect, useRef, useState } from "react";
 import { ChevronDown, Globe, Loader2, LogOut, Menu, MessageSquareText, User, X } from "lucide-react";
 import { Link, useLocation } from "wouter";
@@ -113,7 +114,7 @@ const Header = memo(function Header() {
             <DropdownMenuContent align="end" sideOffset={8} className="w-52">
               <DropdownMenuItem asChild><Link href={splitPath}>{isBride ? "SplittaBride" : "SplittaBro"}</Link></DropdownMenuItem>
               <DropdownMenuItem asChild><Link href="/secret-blog">{t("header.secretBlog")}</Link></DropdownMenuItem>
-              <DropdownMenuItem asChild><Link href="/merchandise">{t("header.merch")}</Link></DropdownMenuItem>
+              {!coreEdition && <DropdownMenuItem asChild><Link href="/merchandise">{t("header.merch")}</Link></DropdownMenuItem>}
               {feedbackHref && (
                 <DropdownMenuItem asChild>
                   <a href={feedbackHref}>
@@ -196,7 +197,7 @@ const Header = memo(function Header() {
             <div className="my-2 h-px bg-border" />
             <Link href={splitPath} onClick={() => setMobileMenuOpen(false)} className="rounded-sm px-1 py-2 text-sm font-medium text-muted-foreground hover:text-foreground">{isBride ? "SplittaBride" : "SplittaBro"}</Link>
             <Link href="/secret-blog" onClick={() => setMobileMenuOpen(false)} className="rounded-sm px-1 py-2 text-sm font-medium text-muted-foreground hover:text-foreground">{t("header.secretBlog")}</Link>
-            <Link href="/merchandise" onClick={() => setMobileMenuOpen(false)} className="rounded-sm px-1 py-2 text-sm font-medium text-muted-foreground hover:text-foreground">{t("header.merch")}</Link>
+            {!coreEdition && <Link href="/merchandise" onClick={() => setMobileMenuOpen(false)} className="rounded-sm px-1 py-2 text-sm font-medium text-muted-foreground hover:text-foreground">{t("header.merch")}</Link>}
             {feedbackHref && (
               <a
                 href={feedbackHref}

@@ -1,3 +1,4 @@
+import { coreEdition } from "@/lib/coreEdition";
 import BudgetAllocationEditor from "./BudgetAllocationEditor";
 import EditorialProgram from "./EditorialProgram";
 import { resetPlannerAndProgram } from "@/lib/programStorage";
@@ -175,7 +176,7 @@ export default function PlannerDialog({ brand, open, onOpenChange, initialMessag
       seenIdeasRef.current = [];
       return;
     }
-    if (justOpened && initialMessage) {
+    if (!coreEdition && justOpened && initialMessage) {
       trackProductEvent("chat_started");
       void sendChatRequest(initialMessage);
     }
@@ -281,6 +282,8 @@ export default function PlannerDialog({ brand, open, onOpenChange, initialMessag
     onOpenChange(false);
     setLocation("/checkout");
   };
+  const reviewReady = planner.status === "review-ready";
+  const editingReview = isEditing || (coreEdition && !reviewReady);
   const title = brand === "byebride" ? t("planner.brideTitle") : t("planner.broTitle");
   const welcome = brand === "byebride" ? t("planner.brideWelcome") : t("planner.broWelcome");
   const BrandIcon = brand === "byebride" ? Heart : Beer;
@@ -290,26 +293,26 @@ export default function PlannerDialog({ brand, open, onOpenChange, initialMessag
     <DialogContent className="flex max-h-[92vh] w-[calc(100vw-1rem)] max-w-2xl flex-col overflow-hidden p-0 sm:w-full">
       <DialogHeader className="border-b px-4 py-4 sm:px-6"><div className="flex items-center justify-between gap-3 pr-8"><DialogTitle className="flex min-w-0 items-center gap-2"><Bot className="shrink-0" aria-hidden="true" /><span className="truncate">{title}</span></DialogTitle><Button type="button" variant="outline" size="sm" className="h-auto min-h-10 shrink-0 whitespace-normal" disabled={resetting} onClick={() => void startNewTrip()}><Plus className="h-4 w-4" aria-hidden="true" />{t("planner.newTrip")}</Button></div><DialogDescription className="sr-only">{t("planner.dialogDescription")}</DialogDescription></DialogHeader>
       {resetError && <p role="alert" className="px-4 text-sm">{t("program.storageError")}</p>}
-      {planner.status === "review-ready" ? <section className="overflow-y-auto px-4 py-5 sm:px-6" aria-labelledby="planner-review-heading">
+      {(coreEdition || reviewReady) ? <section className="overflow-y-auto px-4 py-5 sm:px-6" aria-labelledby="planner-review-heading">
         <div className="mb-5"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("planner.briefLabel")}</p><h2 ref={reviewHeadingRef} tabIndex={-1} id="planner-review-heading" className="text-2xl font-bold">{t("planner.reviewTitle")}</h2><p className="mt-1 text-sm text-muted-foreground">{t("planner.reviewDisclaimer")}</p></div>
         <form onSubmit={saveReviewEdits} className="grid grid-cols-1 gap-4 sm:grid-cols-2" data-testid="planner-review">
-          <ReviewField label={t("planner.origin")} name="origin" value={planner.origin?.displayLabel ?? planner.origin?.canonical ?? ""} editing={isEditing} error={reviewErrors.origin} />
-          <ReviewField label={t("planner.destination")} name="destination" value={planner.destination?.displayLabel ?? planner.destination?.canonical ?? ""} editing={isEditing} error={reviewErrors.destination} />
-          <ReviewField label={t("planner.startDate")} name="startDate" value={planner.startDate ?? ""} editing={isEditing} type="date" min={getLocalDateOnly()} error={reviewErrors.startDate} />
-          <ReviewField label={t("planner.endDate")} name="endDate" value={planner.endDate ?? ""} editing={isEditing} type="date" min={planner.startDate ?? getLocalDateOnly()} error={reviewErrors.endDate} />
-          <ReviewField label={t("planner.participants")} name="participants" value={String(planner.participants ?? "")} editing={isEditing} type="number" max={50} error={reviewErrors.participants} />
-          <ReviewField label={t("planner.budgetPerPerson")} name="budgetPerPerson" value={String(planner.budgetPerPerson ?? "")} editing={isEditing} required={false} type="number" max={100000} suffix="€" error={reviewErrors.budgetPerPerson} />
+          <ReviewField label={t("planner.origin")} name="origin" value={planner.origin?.displayLabel ?? planner.origin?.canonical ?? ""} editing={editingReview} error={reviewErrors.origin} />
+          <ReviewField label={t("planner.destination")} name="destination" value={planner.destination?.displayLabel ?? planner.destination?.canonical ?? ""} editing={editingReview} error={reviewErrors.destination} />
+          <ReviewField label={t("planner.startDate")} name="startDate" value={planner.startDate ?? ""} editing={editingReview} type="date" min={getLocalDateOnly()} error={reviewErrors.startDate} />
+          <ReviewField label={t("planner.endDate")} name="endDate" value={planner.endDate ?? ""} editing={editingReview} type="date" min={planner.startDate ?? getLocalDateOnly()} error={reviewErrors.endDate} />
+          <ReviewField label={t("planner.participants")} name="participants" value={String(planner.participants ?? "")} editing={editingReview} type="number" max={50} error={reviewErrors.participants} />
+          <ReviewField label={t("planner.budgetPerPerson")} name="budgetPerPerson" value={String(planner.budgetPerPerson ?? "")} editing={editingReview} required={false} type="number" max={100000} suffix="€" error={reviewErrors.budgetPerPerson} />
           <p className="col-span-full text-sm text-muted-foreground">{t("planner.budgetHelp")}</p>
-          {isEditing ? <PlannerPreferencesEditor key={brand} brand={brand} preferences={planner.preferences} error={reviewErrors.preferences} /> : <>
+          {editingReview ? <PlannerPreferencesEditor key={brand} brand={brand} preferences={planner.preferences} error={reviewErrors.preferences} /> : <>
             <ReviewField label={t("planner.experienceType")} name="archetype" value={planner.preferences?.archetype ?? ""} editing={false} required={false} />
             <ReviewField label={t("planner.interests")} name="interests" value={planner.preferences?.interests.join(", ") ?? ""} editing={false} required={false} />
           </>}
           <p className="col-span-full text-sm text-muted-foreground">{t("planner.preferencesHelp")}</p>
           {reviewError && <p className="col-span-full text-sm text-destructive" role="alert">{reviewError}</p>}
-          <div className="col-span-full flex flex-col gap-2 pt-2 sm:flex-row">{isEditing ? <><Button type="submit" className="min-h-11 flex-1">{t("planner.saveChanges")}</Button><Button type="button" variant="outline" className="min-h-11 flex-1" onClick={cancelReviewEdits}><X className="mr-2 h-4 w-4" aria-hidden="true" />{t("planner.cancelEdit")}</Button></> : <Button type="button" variant="outline" className="min-h-11 flex-1" onClick={() => { setReviewError(null); setReviewErrors({}); setIsEditing(true); }}><Pencil className="mr-2 h-4 w-4" aria-hidden="true" />{t("planner.edit")}</Button>}<Button type="button" className="min-h-11 flex-1" onClick={continueToOptions} disabled={resetting || isEditing || planner.status !== "review-ready"}>{t("planner.continueOptions")}</Button></div>
+          <div className="col-span-full flex flex-col gap-2 pt-2 sm:flex-row">{editingReview ? <><Button type="submit" className="min-h-11 flex-1">{t("planner.saveChanges")}</Button>{reviewReady && <Button type="button" variant="outline" className="min-h-11 flex-1" onClick={cancelReviewEdits}><X className="mr-2 h-4 w-4" aria-hidden="true" />{t("planner.cancelEdit")}</Button>}</> : <Button type="button" variant="outline" className="min-h-11 flex-1" onClick={() => { setReviewError(null); setReviewErrors({}); setIsEditing(true); }}><Pencil className="mr-2 h-4 w-4" aria-hidden="true" />{t("planner.edit")}</Button>}<Button type="button" className="min-h-11 flex-1" onClick={continueToOptions} disabled={resetting || editingReview || planner.status !== "review-ready"}>{t("planner.continueOptions")}</Button></div>
         </form>
-        {!isEditing && !resetting && <EditorialProgram key={`${brand}:${planner.createdAt}`} planner={planner} onReloadPlanner={setPlanner} />}
-        {!isEditing && !resetting && <BudgetAllocationEditor key={`budget:${brand}:${planner.createdAt}`} planner={planner} onReloadPlanner={setPlanner} />}
+        {!editingReview && !resetting && <EditorialProgram key={`${brand}:${planner.createdAt}`} planner={planner} onReloadPlanner={setPlanner} />}
+        {!editingReview && !resetting && <BudgetAllocationEditor key={`budget:${brand}:${planner.createdAt}`} planner={planner} onReloadPlanner={setPlanner} />}
       </section> : <>
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6" aria-live="polite">
           <div className="mb-4 flex gap-3"><Avatar><AvatarFallback><Bot className="h-4 w-4" /></AvatarFallback></Avatar><p className="max-w-[85%] rounded-lg bg-muted px-4 py-2 text-sm">{welcome}</p></div>

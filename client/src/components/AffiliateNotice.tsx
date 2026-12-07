@@ -1,3 +1,4 @@
+import { coreEdition } from "@/lib/coreEdition";
 import { useTranslation } from "@/contexts/LanguageContext";
 
 export function AffiliateNotice({
@@ -10,7 +11,7 @@ export function AffiliateNotice({
   showText?: boolean;
 }) {
   const { t } = useTranslation();
-  if (!showText) return null;
+  if (coreEdition || !showText) return null;
   const textClass = variant === "dark" ? "text-primary-foreground/70" : "text-muted-foreground";
 
   return (

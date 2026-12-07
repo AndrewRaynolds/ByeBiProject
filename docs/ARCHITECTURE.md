@@ -271,7 +271,27 @@ CI runs `npm run verify` on pull requests and pushes to `main` with Node.js 20.
 
 ## Deployment
 
-GitHub `main` is canonical. Replit is the deployment runtime.
+GitHub `main` is canonical. Replit remains the deployed runtime until migration QA and cutover.
+
+The Vercel frontend at https://byebi.vercel.app serves static Build Output API v3
+assets and currently proxies `/api` to Replit. The persistent API owns SSE, raw Stripe
+webhooks, startup sync and the periodic email worker. GitHub PR integration remains
+separate from deployments; no production cutover or Replit shutdown is implied.
+
+An explicit `VERCEL_API_MODE=readonly-preview` build can instead route `/api` to a
+Node.js 24 streaming function. Shared `createApiApp` assembles Express middleware and
+routes; the standalone `server/index.ts` alone owns listen, startup jobs and workers.
+The function rejects Production and unsafe provider modes. Provider routes and all
+mutations are blocked except validated deterministic planner SSE, without OpenAI.
+It uses existing owner-scoped reads and database access, with max one pooled connection
+per instance. Application guards do not make the database role read-only. Protected
+Preview QA is required; shared abuse limits, connection budgets, durable background
+work and isolated writable/sandbox commerce QA remain production release gates.
+The separate `core-production` mode targets the existing production Supabase project
+and uses the same restricted writes and manual Planner as isolated writable QA.
+It stages a non-commercial replacement with provider operations disabled before any
+switch to the public alias. Existing order history remains owner-scoped and read-only.
+See [VERCEL_DEPLOYMENT.md](VERCEL_DEPLOYMENT.md) for environments, limitations and rollback.
 
 ```text
 feature branch -> pull request -> CI/review -> main -> Replit sync -> manual republish

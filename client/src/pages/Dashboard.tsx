@@ -1,3 +1,4 @@
+import { coreEdition } from "@/lib/coreEdition";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
@@ -121,7 +122,7 @@ export default function Dashboard() {
   const { data: productAnalytics, isLoading: isLoadingProductAnalytics } =
     useQuery<ProductAnalyticsSummary>({
       queryKey: [`/api/admin/product-analytics-summary?days=${analyticsDays}`],
-      enabled: Boolean(user?.isAdmin),
+      enabled: !coreEdition && Boolean(user?.isAdmin),
     });
 
   const {
@@ -132,7 +133,7 @@ export default function Dashboard() {
   } =
     useQuery<MerchandiseOrderSummary[]>({
       queryKey: ["/api/admin/merchandise/orders"],
-      enabled: Boolean(user?.isAdmin),
+      enabled: !coreEdition && Boolean(user?.isAdmin),
       refetchInterval: 60_000,
     });
 
@@ -273,7 +274,7 @@ export default function Dashboard() {
             <TabsList className="mb-6 h-auto flex-wrap">
               <TabsTrigger value="trips"><ListChecks className="mr-2 h-4 w-4" /> {t('dashboard.myTrips')}</TabsTrigger>
               <TabsTrigger value="merchandise"><Shirt className="mr-2 h-4 w-4" /> {t('dashboard.myMerchandise')}</TabsTrigger>
-              {user?.isAdmin && (
+              {!coreEdition && user?.isAdmin && (
                 <>
                   <TabsTrigger value="orderManagement">
                     <AlertTriangle className="mr-2 h-4 w-4" />
@@ -478,18 +479,18 @@ export default function Dashboard() {
               ) : (
                 <div className="text-center p-10 border-2 border-dashed border-gray-300 rounded-xl">
                   <h3 className="text-xl font-bold mb-2">{t('dashboard.noMerch')}</h3>
-                  <p className="text-gray-600 mb-4">{t('dashboard.noMerchDesc')}</p>
-                  <Button
+                  {!coreEdition && <p className="text-gray-600 mb-4">{t('dashboard.noMerchDesc')}</p>}
+                  {!coreEdition && <Button
                     className="bg-primary hover:bg-accent"
                     onClick={() => setLocation("/merchandise")}
                   >
                     {t('dashboard.shopMerchandise')}
-                  </Button>
+                  </Button>}
                 </div>
               )}
             </TabsContent>
 
-            {user?.isAdmin && (
+            {!coreEdition && user?.isAdmin && (
               <TabsContent value="orderManagement">
                 <div className="mb-5 space-y-4">
                   <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -630,7 +631,7 @@ export default function Dashboard() {
               </TabsContent>
             )}
 
-            {user?.isAdmin && (
+            {!coreEdition && user?.isAdmin && (
               <TabsContent value="affiliateAnalytics">
                 {isLoadingProductAnalytics ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

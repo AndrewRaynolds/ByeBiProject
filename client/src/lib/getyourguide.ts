@@ -1,3 +1,4 @@
+import { coreEdition } from "@/lib/coreEdition";
 import { CITY_REGISTRY, getCityDefinition } from "@shared/cityMapping";
 
 /**
@@ -8,6 +9,7 @@ import { CITY_REGISTRY, getCityDefinition } from "@shared/cityMapping";
  * @returns Affiliate URL or null if not supported
  */
 export function getGetYourGuideCityLink(destinationCity: string | null | undefined): string | null {
+  if (coreEdition) return null;
   return getCityDefinition(destinationCity)?.getYourGuideUrl ?? null;
 }
 

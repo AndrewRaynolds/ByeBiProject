@@ -19,7 +19,10 @@ const debugLog = (...args: unknown[]) => {
   if (process.env.NODE_ENV !== "production") console.log(...args);
 };
 
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+let openai: OpenAI | undefined;
+function getOpenAI() {
+  return openai ??= new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+}
 
 interface ChatMessage {
   role: "system" | "user" | "assistant";
@@ -373,7 +376,7 @@ export async function createOpenAIChatCompletion(
       { role: "user", content: userMessage },
     ];
 
-    const chatCompletion = await openai.chat.completions.create({
+    const chatCompletion = await getOpenAI().chat.completions.create({
       messages,
       model: "gpt-4o-mini",
       tools: TRIP_TOOLS,
@@ -435,7 +438,7 @@ export async function* streamOpenAIChatCompletion(
       { role: "user", content: userMessage },
     ];
 
-    const stream = await openai.chat.completions.create({
+    const stream = await getOpenAI().chat.completions.create({
       messages,
       model: "gpt-4o-mini",
       stream: true,
@@ -682,7 +685,7 @@ export async function* streamOpenAIChatCompletionWithTools(
       const apiStart = Date.now();
       debugLog(`⏱️ [STREAM] OpenAI API call #${iteration} starting...`);
 
-      const stream = await openai.chat.completions.create(
+      const stream = await getOpenAI().chat.completions.create(
         {
           messages,
           model: "gpt-4o-mini",

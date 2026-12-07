@@ -16,6 +16,8 @@ import localeIt from "@/locales/it.json";
 import localeEn from "@/locales/en.json";
 import localeEs from "@/locales/es.json";
 
+const edition = vi.hoisted(() => ({ core: false }));
+vi.mock("@/lib/coreEdition", () => ({ get coreEdition() { return edition.core; } }));
 vi.mock("@/lib/track", () => ({ trackProductEvent: vi.fn() }));
 vi.mock("@/lib/queryClient", () => ({ apiRequest: vi.fn() }));
 vi.mock("@/lib/sse", () => ({ consumeJsonSse: vi.fn() }));
@@ -33,10 +35,26 @@ function storeReady(brand: "byebro" | "byebride" = "byebro") {
 
 describe("PlannerDialog", () => {
   beforeEach(() => {
+    edition.core = false;
     localStorage.clear();
     localStorage.setItem("byebi_locale", "it");
     window.history.replaceState(null, "", "/");
     vi.clearAllMocks();
+  });
+
+  it("creates a new trip brief with the manual planner without sending a chat request", () => {
+    edition.core = true;
+    renderPlanner(<PlannerDialog brand="byebro" open onOpenChange={vi.fn()} initialMessage="No provider call" />);
+    const form = within(screen.getByTestId("planner-review"));
+    const fields = { "Città di partenza": "Roma", Destinazione: "Ibiza", "Data di inizio": "2099-10-10",
+      "Data di fine": "2099-10-13", Partecipanti: "6" };
+    for (const [label, value] of Object.entries(fields)) {
+      fireEvent.change(form.getByLabelText(label), { target: { value } });
+    }
+    fireEvent.click(form.getByRole("button", { name: "Salva modifiche" }));
+    fireEvent.click(form.getByRole("button", { name: "Continua alle opzioni di viaggio" }));
+    expect(JSON.parse(localStorage.getItem("currentItinerary")!)).toMatchObject({ people: 6, startDate: "2099-10-10" });
+    expect(apiRequest).not.toHaveBeenCalled();
   });
 
   it("uses the same review engine for ByeBro and ByeBride", () => {
