@@ -150,7 +150,7 @@ reference. Configure app origin from `VERCEL_PROJECT_PRODUCTION_URL` or explicit
 Use the production Supabase credentials already supplied to the original protected
 preview, scoped to Production in Vercel. No real data is copied or migrated. The
 Node.js function uses a single connection per instance and verifies the PostgreSQL
-server certificate. Prefer the vetted transaction pooler URL for new configuration.
+server certificate against the official Supabase CA. The same check applies in writable QA. Prefer the vetted transaction pooler URL for new configuration.
 
 The free UI and API keep login, manual planning, trip saves and owner edits, private
 plans, sharing and expense coordination. External flights, hotels and activities

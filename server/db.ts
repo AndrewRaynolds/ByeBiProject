@@ -1,7 +1,8 @@
 import { Pool } from "pg";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import * as schema from "@shared/schema";
-import { isVercelApiMode, VERCEL_CORE_MODE } from "./vercelPreview";
+import { isVercelApiMode, VERCEL_CORE_MODE, VERCEL_QA_MODE } from "./vercelPreview";
+import { supabaseDatabaseCa } from "./supabaseDatabaseCa";
 
 export type AppDatabase = NodePgDatabase<typeof schema>;
 
@@ -11,10 +12,19 @@ export interface DatabaseConnection {
 }
 
 export function createDatabase(databaseUrl: string): DatabaseConnection {
-  const isServerless = isVercelApiMode(process.env.VERCEL_API_MODE);
+  const mode = process.env.VERCEL_API_MODE;
+  const isServerless = isVercelApiMode(mode);
+  const verifyServer = mode === VERCEL_CORE_MODE || mode === VERCEL_QA_MODE;
+  let connectionString = databaseUrl;
+  if (verifyServer) {
+    // pg-connection-string would replace the TLS options below if sslmode remained.
+    const url = new URL(databaseUrl);
+    url.searchParams.delete("sslmode");
+    connectionString = url.toString();
+  }
   const pool = new Pool({
-    connectionString: databaseUrl,
-    ssl: { rejectUnauthorized: process.env.VERCEL_API_MODE === VERCEL_CORE_MODE },
+    connectionString,
+    ssl: verifyServer ? { ca: supabaseDatabaseCa, rejectUnauthorized: true } : { rejectUnauthorized: false },
     max: isServerless ? 1 : 5,
     ...(isServerless ? {
       connectionTimeoutMillis: 5_000,

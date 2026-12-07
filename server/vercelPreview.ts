@@ -28,7 +28,7 @@ function assertDatabaseProject(databaseUrl: string | undefined, ref: string) {
     url.username === "postgres" && ["", "5432"].includes(url.port);
   const pooled = /^aws-\d+-[a-z0-9-]+\.pooler\.supabase\.com$/.test(url.hostname) &&
     url.username === `postgres.${ref}` && ["5432", "6543"].includes(url.port);
-  const safeQuery = [...url.searchParams].every(([key, value]) => key === "sslmode" && value === "require");
+  const safeQuery = [...url.searchParams].every(([key, value]) => key === "sslmode" && ["require", "verify-full"].includes(value));
   if (!["postgres:", "postgresql:"].includes(url.protocol) || url.pathname !== "/postgres" ||
       !url.password || url.hash || !safeQuery || (!direct && !pooled)) {
     throw new Error("The database URL must point to the Supabase project for this Vercel mode");
