@@ -1,6 +1,6 @@
 import { cp, mkdir, rm, writeFile } from "node:fs/promises";
 import { build } from "esbuild";
-import { isVercelPreviewMode } from "../server/vercelPreview";
+import { isVercelApiMode } from "../server/vercelPreview";
 import { createVercelConfig } from "./vercel-config";
 
 // Default production output remains static plus proxy. The opt-in preview bundles
@@ -11,7 +11,7 @@ await mkdir(".vercel/output", { recursive: true });
 await cp("dist/public", ".vercel/output/static", { recursive: true });
 await writeFile(".vercel/output/config.json", JSON.stringify(config, null, 2) + "\n");
 
-if (isVercelPreviewMode(process.env.VERCEL_API_MODE)) {
+if (isVercelApiMode(process.env.VERCEL_API_MODE)) {
   const directory = ".vercel/output/functions/__byebi_api.func";
   await mkdir(directory, { recursive: true });
   const result = await build({

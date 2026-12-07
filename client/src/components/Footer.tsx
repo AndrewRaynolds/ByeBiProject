@@ -1,3 +1,4 @@
+import { coreEdition } from "@/lib/coreEdition";
 import { Link } from "wouter";
 import { Mail } from "lucide-react";
 import { useTranslation } from "@/contexts/LanguageContext";
@@ -44,11 +45,11 @@ export default function Footer() {
                   {t('header.secretBlog')}
                 </Link>
               </li>
-              <li>
+              {!coreEdition && <li>
                 <Link href="/merchandise" className={linkClass}>
                   {t('footer.customMerch')}
                 </Link>
-              </li>
+              </li>}
               <li>
                 <Link href="/privacy" className={linkClass}>
                   {t('footer.privacyPolicy')}
@@ -64,11 +65,11 @@ export default function Footer() {
                   {t('footer.refundPolicy')}
                 </Link>
               </li>
-              <li>
+              {!coreEdition && <li>
                 <Link href="/affiliate-disclosure" className={linkClass}>
                   {t('footer.commercialTransparency')}
                 </Link>
-              </li>
+              </li>}
             </ul>
           </div>
           

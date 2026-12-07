@@ -1,3 +1,4 @@
+import { coreEdition } from "@/lib/coreEdition";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useTranslation } from "@/contexts/LanguageContext";
@@ -52,14 +53,14 @@ export default function HomeHero({
         <div className="max-w-2xl">
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-brand-soft px-3 py-1.5 text-sm font-semibold text-primary">
             <Sparkles className="h-4 w-4" aria-hidden="true" />
-            {t("hero.eyebrow")}
+            {t(coreEdition ? "hero.coreEyebrow" : "hero.eyebrow")}
           </div>
 
           <h1 className="max-w-[13ch] text-4xl font-bold leading-[1.06] tracking-[-0.035em] text-foreground sm:text-5xl lg:text-6xl">
             {t(`${translationRoot}.title`)}
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-8 text-muted-foreground sm:text-xl">
-            {t(`${translationRoot}.subtitle`)}
+            {t(coreEdition ? "hero.coreSubtitle" : `${translationRoot}.subtitle`)}
           </p>
 
           <div className="mt-7 flex flex-wrap gap-2" aria-label={t("hero.featuresLabel")}>
@@ -110,35 +111,37 @@ export default function HomeHero({
               </div>
               <div>
                 <h2 className="text-xl font-bold text-foreground sm:text-2xl">
-                  {t(`${translationRoot}.chatTitle`)}
+                  {t(coreEdition ? "hero.coreTitle" : `${translationRoot}.chatTitle`)}
                 </h2>
                 <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                  {t(`${translationRoot}.chatSubtitle`)}
+                  {t(coreEdition ? "hero.coreHelp" : `${translationRoot}.chatSubtitle`)}
                 </p>
               </div>
             </div>
 
             <form onSubmit={onChatSubmit} className="space-y-3">
-              <label htmlFor={inputTestId} className="block text-sm font-medium text-foreground">
-                {t("hero.inputLabel")}
-              </label>
-              <Input
-                id={inputTestId}
-                type="text"
-                autoComplete="off"
-                aria-describedby={`${inputTestId}-hint`}
-                placeholder={t(`${translationRoot}.placeholder`)}
-                value={chatInput}
-                onChange={(event) => onChatInputChange(event.target.value)}
-                className="h-12 border-border-strong bg-background px-4 shadow-none"
-                data-testid={inputTestId}
-              />
-              <p id={`${inputTestId}-hint`} className="text-sm leading-6 text-muted-foreground">
-                {t("hero.inputHint")}
-              </p>
+              {!coreEdition && <>
+                <label htmlFor={inputTestId} className="block text-sm font-medium text-foreground">
+                  {t("hero.inputLabel")}
+                </label>
+                <Input
+                  id={inputTestId}
+                  type="text"
+                  autoComplete="off"
+                  aria-describedby={`${inputTestId}-hint`}
+                  placeholder={t(`${translationRoot}.placeholder`)}
+                  value={chatInput}
+                  onChange={(event) => onChatInputChange(event.target.value)}
+                  className="h-12 border-border-strong bg-background px-4 shadow-none"
+                  data-testid={inputTestId}
+                />
+                <p id={`${inputTestId}-hint`} className="text-sm leading-6 text-muted-foreground">
+                  {t("hero.inputHint")}
+                </p>
+              </>}
               <Button type="submit" size="lg" className="h-auto min-h-12 w-full whitespace-normal" data-testid={buttonTestId}>
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
-                {t(`${translationRoot}.startChat`)}
+                {t(coreEdition ? "hero.coreStart" : `${translationRoot}.startChat`)}
                 <Send className="h-4 w-4" aria-hidden="true" />
               </Button>
             </form>

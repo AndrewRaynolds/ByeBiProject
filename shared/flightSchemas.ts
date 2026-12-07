@@ -48,7 +48,7 @@ const aviasalesUrlParamsSchema = z
     departDate: dateOnlySchema,
     returnDate: dateOnlySchema.optional(),
     adults: z.number().int().min(1).max(9).default(1),
-    partnerId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).default("byebi"),
+    partnerId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).nullable().default("byebi"),
   })
   .refine(
     (value) => !value.returnDate || isValidDateRange(value.departDate, value.returnDate),
@@ -82,7 +82,8 @@ export function buildAviasalesUrl(value: AviasalesUrlParams): string | null {
   const returning = returnDate
     ? `${returnDate.slice(8, 10)}${returnDate.slice(5, 7)}`
     : "";
-  return `https://www.aviasales.com/search/${originIata}${departure}${destinationIata}${returning}${adults}?marker=${encodeURIComponent(partnerId)}`;
+  const marker = partnerId === null ? "" : `?marker=${encodeURIComponent(partnerId)}`;
+  return `https://www.aviasales.com/search/${originIata}${departure}${destinationIata}${returning}${adults}${marker}`;
 }
 
 export const flightHandoffResponseSchema = z.object({

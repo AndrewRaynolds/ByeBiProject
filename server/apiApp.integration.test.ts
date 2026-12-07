@@ -18,8 +18,8 @@ describe("shared API factory and preview safety", () => {
   let base: string, previewBase: string, qaBase: string;
   beforeAll(async () => {
     const { createApiApp } = await import("./apiApp");
-    regular = await createApiApp(); preview = await createApiApp({ previewMode: "readonly-preview" });
-    qa = await createApiApp({ previewMode: "writable-preview" });
+    regular = await createApiApp(); preview = await createApiApp({ vercelMode: "readonly-preview" });
+    qa = await createApiApp({ vercelMode: "writable-preview" });
     // Constructing an API must not open a port or start a process worker.
     expect([regular, preview, qa].every(({ server }) => !server.listening)).toBe(true);
     for (const { server } of [regular, preview, qa]) await new Promise<void>(r => server.listen(0, "127.0.0.1", r));

@@ -87,7 +87,7 @@ function hashTripInviteToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-export async function registerRoutes(app: Express): Promise<Server> {
+export async function registerRoutes(app: Express, { nonCommercial = false } = {}): Promise<Server> {
 
   const getOptionalUser = async (req: Request) => {
     const authHeader = req.headers.authorization;
@@ -1433,7 +1433,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       departDate,
       returnDate,
       adults: checkoutAdults,
-      partnerId: process.env.AVIASALES_PARTNER_ID || "byebi",
+      partnerId: nonCommercial ? null : process.env.AVIASALES_PARTNER_ID || "byebi",
     });
     if (!checkoutUrl) {
       return res.status(500).json({ error: "Flight handoff configuration is invalid" });

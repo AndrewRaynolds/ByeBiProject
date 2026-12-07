@@ -3,39 +3,49 @@ import { validateRuntimeEnvironment } from "./runtimeConfig";
 
 export const VERCEL_PREVIEW_MODE = "readonly-preview";
 export const VERCEL_QA_MODE = "writable-preview";
-export type VercelPreviewMode = typeof VERCEL_PREVIEW_MODE | typeof VERCEL_QA_MODE;
+export const VERCEL_CORE_MODE = "core-production";
+export type VercelApiMode = typeof VERCEL_PREVIEW_MODE | typeof VERCEL_QA_MODE | typeof VERCEL_CORE_MODE;
 
 // Pin write testing to the separate ByeBi-dev project. This is a public project ref.
 const qaRef = "zcbyeduaodndmztpgrif";
-const qaUrl = `https://${qaRef}.supabase.co`;
+const productionRef = "lvxuzeemzxxfvndqdnvm";
 
-export function isVercelPreviewMode(value: string | undefined): value is VercelPreviewMode {
-  return value === VERCEL_PREVIEW_MODE || value === VERCEL_QA_MODE;
+function projectRef(mode: VercelApiMode) {
+  if (mode === VERCEL_QA_MODE) return qaRef;
+  if (mode === VERCEL_CORE_MODE) return productionRef;
 }
 
-function assertQaDatabase(databaseUrl: string | undefined) {
+export function isVercelApiMode(value: string | undefined): value is VercelApiMode {
+  return value === VERCEL_PREVIEW_MODE || value === VERCEL_QA_MODE || value === VERCEL_CORE_MODE;
+}
+
+function assertDatabaseProject(databaseUrl: string | undefined, ref: string) {
   let url: URL;
   try { url = new URL(databaseUrl ?? ""); }
-  catch { throw new Error("Writable preview requires the ByeBi-dev database URL"); }
+  catch { throw new Error("The database URL must point to the Supabase project for this Vercel mode"); }
 
-  const direct = url.hostname === `db.${qaRef}.supabase.co` &&
+  const direct = url.hostname === `db.${ref}.supabase.co` &&
     url.username === "postgres" && ["", "5432"].includes(url.port);
   const pooled = /^aws-\d+-[a-z0-9-]+\.pooler\.supabase\.com$/.test(url.hostname) &&
-    url.username === `postgres.${qaRef}` && ["5432", "6543"].includes(url.port);
+    url.username === `postgres.${ref}` && ["5432", "6543"].includes(url.port);
   const safeQuery = [...url.searchParams].every(([key, value]) => key === "sslmode" && value === "require");
   if (!["postgres:", "postgresql:"].includes(url.protocol) || url.pathname !== "/postgres" ||
       !url.password || url.hash || !safeQuery || (!direct && !pooled)) {
-    throw new Error("Writable preview requires the ByeBi-dev database URL");
+    throw new Error("The database URL must point to the Supabase project for this Vercel mode");
   }
 }
 
-export function assertVercelPreviewTarget(env: NodeJS.ProcessEnv) {
+export function assertVercelApiTarget(env: NodeJS.ProcessEnv) {
   const mode = env.VERCEL_API_MODE;
-  if (!isVercelPreviewMode(mode) || env.VERCEL_ENV !== "preview") {
-    throw new Error("The standalone Vercel API is restricted to Preview deployments");
+  if (!isVercelApiMode(mode) || env.VERCEL_ENV !== (mode === VERCEL_CORE_MODE ? "production" : "preview")) {
+    throw new Error("The standalone Vercel API is restricted to the environment for its selected mode");
   }
-  if (mode === VERCEL_QA_MODE && env.VITE_SUPABASE_URL !== qaUrl) {
-    throw new Error("Writable preview requires the ByeBi-dev frontend Supabase URL");
+  const ref = projectRef(mode);
+  if (ref && env.VITE_SUPABASE_URL !== `https://${ref}.supabase.co`) {
+    throw new Error("The frontend Supabase URL must point to the project for this Vercel mode");
+  }
+  if (mode === VERCEL_CORE_MODE && env.VITE_BOOKING_AFFILIATE_ID?.trim()) {
+    throw new Error("Booking affiliate configuration is unavailable in core-production");
   }
   for (const [key, expected] of Object.entries({
     MERCHANDISE_SALES_MODE: "disabled",
@@ -43,52 +53,61 @@ export function assertVercelPreviewTarget(env: NodeJS.ProcessEnv) {
     TRANSACTIONAL_EMAIL_MODE: "disabled",
     NEWSLETTER_EMAIL_MODE: "disabled",
   })) {
-    if (env[key] !== expected) throw new Error(`${key} must be ${expected} in Vercel Preview`);
+    if (env[key] !== expected) throw new Error(`${key} must be ${expected} in the standalone Vercel API`);
   }
   for (const key of ["REPL_IDENTITY", "WEB_REPL_RENEWAL", "REPLIT_DEPLOYMENT", "REPLIT_CONNECTORS_HOSTNAME"]) {
-    if (env[key]) throw new Error("Replit connector configuration is not allowed in Vercel Preview");
+    if (env[key]) throw new Error("Replit connector configuration is not allowed in the standalone Vercel API");
   }
   return mode;
 }
 
-export function validateVercelPreviewEnvironment(env: NodeJS.ProcessEnv) {
-  const mode = assertVercelPreviewTarget(env);
-  const appBaseUrl = env.VERCEL_URL ? `https://${env.VERCEL_URL}` : env.APP_BASE_URL;
+export function validateVercelRuntimeEnvironment(env: NodeJS.ProcessEnv) {
+  const mode = assertVercelApiTarget(env);
+  const hostname = mode === VERCEL_CORE_MODE ? env.VERCEL_PROJECT_PRODUCTION_URL : env.VERCEL_URL;
+  const appBaseUrl = hostname ? `https://${hostname}` : env.APP_BASE_URL;
   const normalized = { ...env, NODE_ENV: "production", APP_BASE_URL: appBaseUrl };
-  if (mode === VERCEL_QA_MODE) {
-    if (env.SUPABASE_URL !== qaUrl) throw new Error("Writable preview requires the ByeBi-dev server Supabase URL");
-    assertQaDatabase(env.DATABASE_URL);
+  const ref = projectRef(mode);
+  if (ref) {
+    if (env.SUPABASE_URL !== `https://${ref}.supabase.co`) {
+      throw new Error("The server Supabase URL must point to the project for this Vercel mode");
+    }
+    assertDatabaseProject(env.DATABASE_URL, ref);
   }
   validateRuntimeEnvironment(normalized, { validateProviderCredentials: false });
   return { ...normalized, mode };
 }
 
 // These routes can contact providers or mutate orders/subscriptions even on GET.
-export const previewProviderGuard: RequestHandler = (req, res, next) => {
-  if (/^\/api\/(?:stripe|printful|merchandise|newsletter)(?:\/|$)/i.test(req.path) ||
-      /^\/api\/admin\/merchandise(?:\/|$)/i.test(req.path)) {
-    return res.status(503).json({ code: "PREVIEW_OPERATION_DISABLED", message: "Provider operations are disabled in this preview" });
-  }
-  next();
-};
+export function createVercelProviderGuard(mode: VercelApiMode): RequestHandler {
+  return (req, res, next) => {
+    // Existing order history is an authenticated DB read. Status reconciliation is blocked.
+    const orderHistory = /^\/api\/merchandise\/orders\/?$/i.test(req.path);
+    if (mode !== VERCEL_PREVIEW_MODE && orderHistory && ["GET", "HEAD"].includes(req.method)) return next();
+    if (/^\/api\/(?:stripe|printful|merchandise|newsletter)(?:\/|$)/i.test(req.path) ||
+        /^\/api\/admin\/merchandise(?:\/|$)/i.test(req.path)) {
+      return res.status(503).json({ code: "PREVIEW_OPERATION_DISABLED", message: "Provider operations are disabled on this deployment" });
+    }
+    next();
+  };
+}
 
-// Allow only established trip and expense writes in the isolated QA deployment.
-const qaWrites: Record<string, RegExp> = {
+// Allow only established trip and expense writes in the isolated QA and non-commercial production deployments.
+const coreWrites: Record<string, RegExp> = {
   POST: /^\/api\/(?:trips(?:\/\d+\/(?:invite|options))?|expense-groups|expenses)\/?$/i,
   PUT: /^\/api\/(?:trips\/\d+\/(?:planning|organization-status)|expenses\/\d+)\/?$/i,
   PATCH: /^\/api\/trips\/\d+\/(?:preferences|options\/\d+)\/?$/i,
   DELETE: /^\/api\/(?:trips\/\d+(?:\/(?:invite|options\/\d+))?|expense-groups\/\d+|expenses\/\d+)\/?$/i,
 };
 
-export function createPreviewMutationGuard(mode: VercelPreviewMode): RequestHandler {
+export function createVercelMutationGuard(mode: VercelApiMode): RequestHandler {
   return (req, res, next) => {
     if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
     // The route still validates the full contract before emitting deterministic SSE.
     if (req.method === "POST" && /^\/api\/chat\/openai-stream\/?$/i.test(req.path) && req.body?.plannerAction) return next();
-    if (mode === VERCEL_QA_MODE && qaWrites[req.method]?.test(req.path)) return next();
+    if (mode !== VERCEL_PREVIEW_MODE && coreWrites[req.method]?.test(req.path)) return next();
     return res.status(503).json({
-      code: mode === VERCEL_QA_MODE ? "PREVIEW_OPERATION_DISABLED" : "PREVIEW_READ_ONLY",
-      message: "This operation is disabled in this preview",
+      code: mode === VERCEL_PREVIEW_MODE ? "PREVIEW_READ_ONLY" : "PREVIEW_OPERATION_DISABLED",
+      message: "This operation is disabled on this deployment",
     });
   };
 }

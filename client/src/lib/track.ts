@@ -1,3 +1,4 @@
+import { coreEdition } from "@/lib/coreEdition";
 import { debugLog } from "./debug";
 import type {
   AffiliatePlacement,
@@ -54,6 +55,7 @@ export function trackProductEvent(
   eventName: ProductEventName,
   options: { dedupe?: boolean } = {},
 ): void {
+  if (coreEdition) return;
   const sessionId = getAnonymousSessionId();
   const dedupeKey = `byebi.analytics.sent.${eventName}`;
   if (options.dedupe !== false) {
@@ -76,6 +78,7 @@ export function trackProductEvent(
 }
 
 export function trackAffiliateClick(click: AffiliateClick): void {
+  if (coreEdition) return;
   void fetch("/api/analytics/affiliate-clicks", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

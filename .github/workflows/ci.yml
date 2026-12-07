@@ -80,3 +80,15 @@ jobs:
           NEWSLETTER_EMAIL_MODE: disabled
           VITE_SUPABASE_URL: https://zcbyeduaodndmztpgrif.supabase.co
           VITE_SUPABASE_ANON_KEY: ci-public-anon-placeholder
+
+      - name: Build and verify non-commercial production bundle offline
+        run: npm run build:vercel && node scripts/smoke-vercel-bundle.mjs core-production
+        env:
+          VERCEL_API_MODE: core-production
+          VERCEL_ENV: production
+          MERCHANDISE_SALES_MODE: disabled
+          PRINTFUL_CONFIRM_ORDERS: 'false'
+          TRANSACTIONAL_EMAIL_MODE: disabled
+          NEWSLETTER_EMAIL_MODE: disabled
+          VITE_SUPABASE_URL: https://lvxuzeemzxxfvndqdnvm.supabase.co
+          VITE_SUPABASE_ANON_KEY: ci-public-anon-placeholder

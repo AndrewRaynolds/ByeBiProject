@@ -37,6 +37,11 @@ export default defineConfig(async ({ command, mode }) => {
 
   return {
     envDir,
+    define: {
+      "import.meta.env.VITE_BYEBI_CORE": JSON.stringify(
+        ["core-production", "writable-preview"].includes(process.env.VERCEL_API_MODE ?? "") ? "true" : "false",
+      ),
+    },
     plugins,
     resolve: {
       alias: {

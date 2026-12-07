@@ -1,3 +1,4 @@
+import { coreEdition } from "@/lib/coreEdition";
 import { lazy, Suspense } from "react";
 import { Redirect, Route, Switch } from "wouter";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -54,17 +55,17 @@ export function Router({ selectedBrand }: BrandedAppProps) {
       <Route path="/experiences" component={ExperiencesPage} />
       <Route path="/secret-blog/:id" component={SecretBlogPostPage} />
       <Route path="/secret-blog" component={SecretBlogPage} />
-      <Route path="/merchandise" component={MerchandisePage} />
+      <Route path="/merchandise" component={coreEdition ? NotFound : MerchandisePage} />
       <Route path="/itinerary/:id">{() => <Redirect to="/checkout" />}</Route>
       <Route path="/itinerary">{() => <Redirect to="/checkout" />}</Route>
       <Route path="/checkout" component={Checkout} />
       <ProtectedRoute path="/splitta-bro" component={SplittaPage} />
       <ProtectedRoute path="/splitta-bride" component={SplittaPage} />
-      <ProtectedRoute path="/zapier-webhooks" component={ZapierWebhooksPage} />
+      {!coreEdition && <ProtectedRoute path="/zapier-webhooks" component={ZapierWebhooksPage} />}
       <Route path="/auth/forgot-password" component={ForgotPasswordPage} />
       <Route path="/auth/reset-password" component={ResetPasswordPage} />
       <Route path="/auth" component={AuthPage} />
-      <Route path="/affiliate-disclosure" component={AffiliateDisclosurePage} />
+      <Route path="/affiliate-disclosure" component={coreEdition ? NotFound : AffiliateDisclosurePage} />
       <Route path="/terms" component={TermsPage} />
       <Route path="/privacy" component={PrivacyPolicyPage} />
       <Route path="/refund-policy" component={RefundPolicyPage} />

@@ -1,3 +1,4 @@
+import { coreEdition } from "@/lib/coreEdition";
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Compass, ExternalLink } from 'lucide-react';
@@ -15,7 +16,9 @@ interface GetYourGuideCtaProps {
 
 export function GetYourGuideCta({ destinationCity, placement, tripId }: GetYourGuideCtaProps) {
   const { t } = useTranslation();
-  const url = getGetYourGuideCityLink(destinationCity);
+  const url = coreEdition && destinationCity
+    ? `https://www.getyourguide.com/s/?q=${encodeURIComponent(destinationCity)}`
+    : getGetYourGuideCityLink(destinationCity);
 
   if (!url) {
     return null;
@@ -26,7 +29,7 @@ export function GetYourGuideCta({ destinationCity, placement, tripId }: GetYourG
       provider: "getyourguide",
       placement: placement === "checkout" ? "checkout_experiences" : "itinerary",
       destination: destinationCity,
-      monetized: true,
+      monetized: !coreEdition,
     });
     openExternalUrl(url);
   };

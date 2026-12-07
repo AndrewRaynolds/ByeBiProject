@@ -1,3 +1,4 @@
+import { coreEdition } from "@/lib/coreEdition";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +9,10 @@ import { z } from "zod";
 const emailSchema = z.string().email("Please enter a valid email address");
 
 export default function Newsletter() {
+  return coreEdition ? null : <NewsletterForm />;
+}
+
+function NewsletterForm() {
   const [email, setEmail] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();

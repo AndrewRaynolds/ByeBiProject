@@ -140,11 +140,45 @@ trip. Verify login/session refresh and repeat the provider-block checks. Test re
 there are a prerequisite for designing a separate Production activation. The current
 production proxy still depends on Replit; a green Preview build cannot replace it.
 
-Full production serverless activation requires passing the isolated writable QA,
-explicit ownership of one-time Stripe startup jobs and durable email retries,
-sandbox webhook signatures/replays, shared abuse limits, pool sizing and real visitor
-IP verification. No free scheduler or paid service has been provisioned. The existing
-production proxy and Replit are the rollback until those gates and browser QA pass.
+## Non-commercial production on Vercel Hobby
+
+`VERCEL_API_MODE=core-production` is an explicit exit path for the free, non-commercial
+edition of ByeBi. It requires `VERCEL_ENV=production` and checks browser Supabase,
+server Supabase and the database URL against the public ByeBi production project
+reference. Configure app origin from `VERCEL_PROJECT_PRODUCTION_URL` or explicit
+`APP_BASE_URL`. Set the same four disabled-provider flags as for writable Preview.
+Use the production Supabase credentials already supplied to the original protected
+preview, scoped to Production in Vercel. No real data is copied or migrated. The
+Node.js function uses a single connection per instance and verifies the PostgreSQL
+server certificate. Prefer the vetted transaction pooler URL for new configuration.
+
+The free UI and API keep login, manual planning, trip saves and owner edits, private
+plans, sharing and expense coordination. External flights, hotels and activities
+use links without affiliate identifiers. The shop, newsletter, paid AI chat/proposals,
+automatic link previews and tracking writes are unavailable in this edition. Previous
+merchandise orders remain readable by their authenticated owners; provider mutations
+and notifications remain suspended. A live commercial store needs compatible hosting
+and separate sandbox QA for Stripe and fulfillment, including webhooks and email.
+
+Release sequence for the Replit retirement on 2026-12-14 (Europe/Rome):
+
+1. Run browser write and ownership QA on protected `byebi-qa` with ByeBi-dev.
+2. Require CI on the exact candidate and reviewed integration through GitHub. Never
+   force a merge or publish an unreviewed migration branch to the public alias.
+3. Stage the reviewed revision with `vercel deploy --prod --skip-domain`. Verify the
+   stage is protected, its `/api/ready` returns database readiness and `/api/health`
+   reports `vercel-core-production`. Run safe smoke and authenticated read QA there.
+   Check the real visitor IP and free-plan abuse controls before public use.
+4. Check for open paid or incomplete orders on the current system and reconcile
+   provider state before retiring the old webhook/worker. Keep login redirect URLs,
+   old deployment and database credentials available during the observation period.
+5. Promote the exact staged deployment after QA, verify the live alias, sessions,
+   privacy, save/read behavior and no Replit dependency. Replit stays available for
+   rollback until all checks pass. The expired custom domain stays out of this switch.
+
+Shared traffic limits, database budgets and background workers still require review
+before enabling additional capabilities. Never enable worker, scheduler or a paid
+service as part of this non-commercial release.
 
 ## Environment ownership
 

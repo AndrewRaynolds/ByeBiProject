@@ -1,12 +1,12 @@
-import { assertVercelPreviewTarget, isVercelPreviewMode } from "../server/vercelPreview";
+import { assertVercelApiTarget, isVercelApiMode } from "../server/vercelPreview";
 import { buildContentSecurityPolicy } from "../server/httpSecurity";
 
 export function createVercelConfig(env: NodeJS.ProcessEnv) {
   const invalidOrigin = () => new Error("API_BACKEND_ORIGIN must be a separate HTTPS origin without credentials, path, query or fragment");
   const mode = env.VERCEL_API_MODE;
-  const previewApi = isVercelPreviewMode(mode);
+  const previewApi = isVercelApiMode(mode);
   if (mode && !previewApi) throw new Error("Unknown VERCEL_API_MODE");
-  if (previewApi) assertVercelPreviewTarget(env);
+  if (previewApi) assertVercelApiTarget(env);
   let backend: URL | undefined;
   if (!previewApi) {
     try {

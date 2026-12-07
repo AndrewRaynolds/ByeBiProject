@@ -287,6 +287,10 @@ It uses existing owner-scoped reads and database access, with max one pooled con
 per instance. Application guards do not make the database role read-only. Protected
 Preview QA is required; shared abuse limits, connection budgets, durable background
 work and isolated writable/sandbox commerce QA remain production release gates.
+The separate `core-production` mode targets the existing production Supabase project
+and uses the same restricted writes and manual Planner as isolated writable QA.
+It stages a non-commercial replacement with provider operations disabled before any
+switch to the public alias. Existing order history remains owner-scoped and read-only.
 See [VERCEL_DEPLOYMENT.md](VERCEL_DEPLOYMENT.md) for environments, limitations and rollback.
 
 ```text

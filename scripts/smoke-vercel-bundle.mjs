@@ -4,15 +4,16 @@ import { resolve } from "node:path";
 // Test the actual emitted bundle in a fresh process with synthetic credentials.
 // Do not inherit host credentials, query a real database, or contact providers.
 const mode = process.argv[2] ?? "readonly-preview";
-if (!["readonly-preview", "writable-preview"].includes(mode)) throw new Error("Invalid preview smoke mode");
-const writable = mode === "writable-preview";
-const qaRef = "zcbyeduaodndmztpgrif";
-const supabaseUrl = writable ? `https://${qaRef}.supabase.co` : "https://supabase.invalid";
+if (!["readonly-preview", "writable-preview", "core-production"].includes(mode)) throw new Error("Invalid Vercel smoke mode");
+const production = mode === "core-production";
+const writable = mode !== "readonly-preview";
+const ref = production ? "lvxuzeemzxxfvndqdnvm" : "zcbyeduaodndmztpgrif";
+const supabaseUrl = writable ? `https://${ref}.supabase.co` : "https://supabase.invalid";
 const env = {
-  NODE_ENV: "production", VERCEL_API_MODE: mode, VERCEL_ENV: "preview",
-  VERCEL_URL: "offline.vercel.app", CRITICAL_DATA_PERSISTENCE: "database",
+  NODE_ENV: "production", VERCEL_API_MODE: mode, VERCEL_ENV: production ? "production" : "preview",
+  VERCEL_URL: "offline.vercel.app", VERCEL_PROJECT_PRODUCTION_URL: "offline-public.vercel.app", CRITICAL_DATA_PERSISTENCE: "database",
   DATABASE_URL: writable
-    ? `postgresql://postgres.${qaRef}:offline@aws-0-eu-north-1.pooler.supabase.com:6543/postgres`
+    ? `postgresql://postgres.${ref}:offline@aws-0-eu-north-1.pooler.supabase.com:6543/postgres`
     : "postgresql://test:test@127.0.0.1:1/test",
   SUPABASE_URL: supabaseUrl, VITE_SUPABASE_URL: supabaseUrl, SUPABASE_SERVICE_ROLE_KEY: "offline-role",
   AVIASALES_PARTNER_ID: "offline", MERCHANDISE_SALES_MODE: "disabled", PRINTFUL_CONFIRM_ORDERS: "false",
@@ -49,6 +50,10 @@ const server = require('node:http').createServer(handler);
     ]) assert.equal((await fetch(base + path, options)).status, 503);
     const unauthenticatedSave = await fetch(base + '/api/trips', { method: 'POST' });
     assert.equal(unauthenticatedSave.status, ${writable ? 401 : 503});
+    const handoff = await fetch(base + '/api/flights/search?origin=Rome&destination=Barcelona&departDate=2099-10-10&returnDate=2099-10-13&passengers=2&currency=EUR');
+    assert.equal(handoff.status, 200);
+    const flightUrl = new URL((await handoff.json()).checkoutUrl);
+    assert.equal(flightUrl.searchParams.has('marker'), ${!writable});
     const planner = { version: 1, brand: 'byebro', partyType: 'bachelor', origin: { canonical: 'Rome' },
       destination: null, startDate: null, endDate: null, participants: null, budgetPerPerson: null, preferences: null,
       status: 'draft', createdAt: '2026-10-01T12:00:00.000Z', updatedAt: '2026-10-01T12:00:00.000Z' };
