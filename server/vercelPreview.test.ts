@@ -50,13 +50,17 @@ describe("isolated writable Preview target", () => {
     expect(validateVercelRuntimeEnvironment(qaEnv).mode).toBe("writable-preview");
   });
 
+  it("keeps only the validated database endpoint and credentials when a copied URL has options", () => {
+    const DATABASE_URL = `${qaEnv.DATABASE_URL}?pgbouncer=true&sslmode=require&host=different.invalid`;
+    expect(validateVercelRuntimeEnvironment({ ...qaEnv, DATABASE_URL }).DATABASE_URL).toBe(qaEnv.DATABASE_URL);
+  });
+
   it.each([
     { VERCEL_ENV: "production" },
     { VITE_SUPABASE_URL: "https://different.supabase.co" },
     { SUPABASE_URL: "https://different.supabase.co" },
     { DATABASE_URL: "postgresql://postgres.different:offline@aws-0-eu-west-1.pooler.supabase.com:6543/postgres" },
     { DATABASE_URL: `postgresql://postgres.${qaRef}:offline@not-supabase.invalid:6543/postgres` },
-    { DATABASE_URL: `${qaEnv.DATABASE_URL}?host=different.invalid` },
     { MERCHANDISE_SALES_MODE: "test" },
   ])("rejects unsafe configuration %#", (override) => {
     expect(() => validateVercelRuntimeEnvironment({ ...qaEnv, ...override })).toThrow();

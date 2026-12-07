@@ -9,6 +9,7 @@ async function initialize() {
   const env = validateVercelRuntimeEnvironment(process.env);
   process.env.NODE_ENV = env.NODE_ENV;
   process.env.APP_BASE_URL = env.APP_BASE_URL;
+  process.env.DATABASE_URL = env.DATABASE_URL;
   // No import of server/index or Vite: no listener, migrations, backfill, timers,
   // signal handlers, managed webhook creation or database writes at cold start.
   const { createApiApp } = await import("./apiApp");

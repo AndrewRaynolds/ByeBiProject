@@ -25,7 +25,7 @@ export function isVercelApiMode(value: string | undefined): value is VercelApiMo
   return value === VERCEL_PREVIEW_MODE || value === VERCEL_QA_MODE || value === VERCEL_CORE_MODE;
 }
 
-function assertDatabaseProject(databaseUrl: string | undefined, ref: string) {
+function normalizeDatabaseProjectUrl(databaseUrl: string | undefined, ref: string) {
   const invalidDatabaseUrl = "The database URL must point to the Supabase project for this Vercel mode";
   let url: URL;
   try { url = new URL(databaseUrl ?? ""); }
@@ -35,12 +35,13 @@ function assertDatabaseProject(databaseUrl: string | undefined, ref: string) {
     url.username === "postgres" && ["", "5432"].includes(url.port);
   const pooled = /^aws-\d+-[a-z0-9-]+\.pooler\.supabase\.com$/.test(url.hostname) &&
     url.username === `postgres.${ref}` && ["5432", "6543"].includes(url.port);
-  const safeQuery = [...url.searchParams].every(([key, value]) => key === "sslmode" && ["require", "verify-full"].includes(value));
   if (!["postgres:", "postgresql:"].includes(url.protocol) || url.pathname !== "/postgres" || !url.password || url.hash) {
     throw new VercelConfigurationError("DATABASE_URL_FORMAT", invalidDatabaseUrl);
   }
   if (!direct && !pooled) throw new VercelConfigurationError("DATABASE_URL_TARGET", invalidDatabaseUrl);
-  if (!safeQuery) throw new VercelConfigurationError("DATABASE_URL_OPTIONS", invalidDatabaseUrl);
+  // Connection-string parameters must not override the pinned endpoint or the TLS options supplied to pg.
+  url.search = "";
+  return url.toString();
 }
 
 export function assertVercelApiTarget(env: NodeJS.ProcessEnv) {
@@ -73,13 +74,13 @@ export function validateVercelRuntimeEnvironment(env: NodeJS.ProcessEnv) {
   const mode = assertVercelApiTarget(env);
   const hostname = mode === VERCEL_CORE_MODE ? env.VERCEL_PROJECT_PRODUCTION_URL : env.VERCEL_URL;
   const appBaseUrl = hostname ? `https://${hostname}` : env.APP_BASE_URL;
-  const normalized = { ...env, NODE_ENV: "production", APP_BASE_URL: appBaseUrl };
+  const normalized = { ...env, NODE_ENV: "production", APP_BASE_URL: appBaseUrl, DATABASE_URL: env.DATABASE_URL };
   const ref = projectRef(mode);
   if (ref) {
     if (env.SUPABASE_URL !== `https://${ref}.supabase.co`) {
       throw new VercelConfigurationError("SUPABASE_URL", "The server Supabase URL must point to the project for this Vercel mode");
     }
-    assertDatabaseProject(env.DATABASE_URL, ref);
+    normalized.DATABASE_URL = normalizeDatabaseProjectUrl(env.DATABASE_URL, ref);
   }
   if (!env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
     throw new VercelConfigurationError("SUPABASE_SERVICE_ROLE_KEY", "The Supabase server key is required");

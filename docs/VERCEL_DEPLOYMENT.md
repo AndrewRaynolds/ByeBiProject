@@ -130,6 +130,8 @@ and the PostgreSQL target, against the public ByeBi-dev project reference. Use t
 ByeBi-dev browser publishable key, server service role and shared pooler URL in
 Preview settings. Enter the database password only in Vercel. Use the exact pooler
 host provided by Supabase Connect, `postgres.<dev-project-ref>` and port `6543`.
+For writable QA and core Production, the function drops connection-string query
+options after validating the endpoint and applies its own TLS verification.
 Do not populate QA with production data. Check dev schema against the versioned
 migrations and use separate fixture accounts. Before checking writes, confirm the
 host is protected and `/api/health` shows `vercel-writable-preview`.

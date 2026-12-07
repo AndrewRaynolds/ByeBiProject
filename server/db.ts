@@ -15,15 +15,8 @@ export function createDatabase(databaseUrl: string): DatabaseConnection {
   const mode = process.env.VERCEL_API_MODE;
   const isServerless = isVercelApiMode(mode);
   const verifyServer = mode === VERCEL_CORE_MODE || mode === VERCEL_QA_MODE;
-  let connectionString = databaseUrl;
-  if (verifyServer) {
-    // pg-connection-string would replace the TLS options below if sslmode remained.
-    const url = new URL(databaseUrl);
-    url.searchParams.delete("sslmode");
-    connectionString = url.toString();
-  }
   const pool = new Pool({
-    connectionString,
+    connectionString: databaseUrl,
     ssl: verifyServer ? { ca: supabaseDatabaseCa, rejectUnauthorized: true } : { rejectUnauthorized: false },
     max: isServerless ? 1 : 5,
     ...(isServerless ? {
