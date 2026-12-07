@@ -19,6 +19,7 @@ import {
 import { Loader2, ArrowLeft } from "lucide-react";
 import { useTranslation } from "@/contexts/LanguageContext";
 import { getSafePostAuthPath } from "@/lib/authNavigation";
+import { coreEdition } from "@/lib/coreEdition";
 import { trackProductEvent } from "@/lib/track";
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
@@ -337,18 +338,18 @@ export default function AuthPage() {
               {t(isBride ? 'auth.sideDescBride' : 'auth.sideDesc')}
             </p>
             <div className="grid grid-cols-2 gap-4 text-sm">
-              <div className="flex items-center">
+              {!coreEdition && <div className="flex items-center">
                 <span className="mr-2 text-white font-bold">✓</span> {t('auth.featureItineraries')}
-              </div>
+              </div>}
               <div className="flex items-center">
                 <span className="mr-2 text-white font-bold">✓</span> {t('auth.featureExpenses')}
               </div>
               <div className="flex items-center">
                 <span className="mr-2 text-white font-bold">✓</span> {t('auth.featureDestinations')}
               </div>
-              <div className="flex items-center">
+              {!coreEdition && <div className="flex items-center">
                 <span className="mr-2 text-white font-bold">✓</span> {t('auth.featureMerch')}
-              </div>
+              </div>}
             </div>
           </div>
         </div>

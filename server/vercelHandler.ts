@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Express, Request, Response } from "express";
-import { validateVercelRuntimeEnvironment } from "./vercelPreview";
+import { validateVercelRuntimeEnvironment, VercelConfigurationError } from "./vercelPreview";
 import { getSafeErrorMetadata } from "./safeError";
 
 let application: Promise<Express> | undefined;
@@ -25,7 +25,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       app(req as Request, res as Response);
     });
   } catch (error) {
-    console.error("Vercel preview initialization failed", getSafeErrorMetadata(error));
+    const configField = error instanceof VercelConfigurationError ? error.field : undefined;
+    console.error("Vercel API initialization failed", { ...getSafeErrorMetadata(error), configField });
     if (!res.headersSent) {
       res.writeHead(503, { "Content-Type": "application/json", "Cache-Control": "no-store" });
       res.end(JSON.stringify({ status: "unavailable" }));

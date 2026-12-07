@@ -10,6 +10,12 @@ export type VercelApiMode = typeof VERCEL_PREVIEW_MODE | typeof VERCEL_QA_MODE |
 const qaRef = "zcbyeduaodndmztpgrif";
 const productionRef = "lvxuzeemzxxfvndqdnvm";
 
+export class VercelConfigurationError extends Error {
+  constructor(readonly field: string, message: string) {
+    super(message);
+  }
+}
+
 function projectRef(mode: VercelApiMode) {
   if (mode === VERCEL_QA_MODE) return qaRef;
   if (mode === VERCEL_CORE_MODE) return productionRef;
@@ -20,32 +26,34 @@ export function isVercelApiMode(value: string | undefined): value is VercelApiMo
 }
 
 function assertDatabaseProject(databaseUrl: string | undefined, ref: string) {
+  const invalidDatabaseUrl = "The database URL must point to the Supabase project for this Vercel mode";
   let url: URL;
   try { url = new URL(databaseUrl ?? ""); }
-  catch { throw new Error("The database URL must point to the Supabase project for this Vercel mode"); }
+  catch { throw new VercelConfigurationError("DATABASE_URL_FORMAT", invalidDatabaseUrl); }
 
   const direct = url.hostname === `db.${ref}.supabase.co` &&
     url.username === "postgres" && ["", "5432"].includes(url.port);
   const pooled = /^aws-\d+-[a-z0-9-]+\.pooler\.supabase\.com$/.test(url.hostname) &&
     url.username === `postgres.${ref}` && ["5432", "6543"].includes(url.port);
   const safeQuery = [...url.searchParams].every(([key, value]) => key === "sslmode" && ["require", "verify-full"].includes(value));
-  if (!["postgres:", "postgresql:"].includes(url.protocol) || url.pathname !== "/postgres" ||
-      !url.password || url.hash || !safeQuery || (!direct && !pooled)) {
-    throw new Error("The database URL must point to the Supabase project for this Vercel mode");
+  if (!["postgres:", "postgresql:"].includes(url.protocol) || url.pathname !== "/postgres" || !url.password || url.hash) {
+    throw new VercelConfigurationError("DATABASE_URL_FORMAT", invalidDatabaseUrl);
   }
+  if (!direct && !pooled) throw new VercelConfigurationError("DATABASE_URL_TARGET", invalidDatabaseUrl);
+  if (!safeQuery) throw new VercelConfigurationError("DATABASE_URL_OPTIONS", invalidDatabaseUrl);
 }
 
 export function assertVercelApiTarget(env: NodeJS.ProcessEnv) {
   const mode = env.VERCEL_API_MODE;
   if (!isVercelApiMode(mode) || env.VERCEL_ENV !== (mode === VERCEL_CORE_MODE ? "production" : "preview")) {
-    throw new Error("The standalone Vercel API is restricted to the environment for its selected mode");
+    throw new VercelConfigurationError("VERCEL_ENV", "The standalone Vercel API is restricted to the environment for its selected mode");
   }
   const ref = projectRef(mode);
   if (ref && env.VITE_SUPABASE_URL !== `https://${ref}.supabase.co`) {
-    throw new Error("The frontend Supabase URL must point to the project for this Vercel mode");
+    throw new VercelConfigurationError("VITE_SUPABASE_URL", "The frontend Supabase URL must point to the project for this Vercel mode");
   }
   if (mode === VERCEL_CORE_MODE && env.VITE_BOOKING_AFFILIATE_ID?.trim()) {
-    throw new Error("Booking affiliate configuration is unavailable in core-production");
+    throw new VercelConfigurationError("VITE_BOOKING_AFFILIATE_ID", "Booking affiliate configuration is unavailable in core-production");
   }
   for (const [key, expected] of Object.entries({
     MERCHANDISE_SALES_MODE: "disabled",
@@ -53,10 +61,10 @@ export function assertVercelApiTarget(env: NodeJS.ProcessEnv) {
     TRANSACTIONAL_EMAIL_MODE: "disabled",
     NEWSLETTER_EMAIL_MODE: "disabled",
   })) {
-    if (env[key] !== expected) throw new Error(`${key} must be ${expected} in the standalone Vercel API`);
+    if (env[key] !== expected) throw new VercelConfigurationError(key, `${key} must be ${expected} in the standalone Vercel API`);
   }
   for (const key of ["REPL_IDENTITY", "WEB_REPL_RENEWAL", "REPLIT_DEPLOYMENT", "REPLIT_CONNECTORS_HOSTNAME"]) {
-    if (env[key]) throw new Error("Replit connector configuration is not allowed in the standalone Vercel API");
+    if (env[key]) throw new VercelConfigurationError(key, "Replit connector configuration is not allowed in the standalone Vercel API");
   }
   return mode;
 }
@@ -69,11 +77,20 @@ export function validateVercelRuntimeEnvironment(env: NodeJS.ProcessEnv) {
   const ref = projectRef(mode);
   if (ref) {
     if (env.SUPABASE_URL !== `https://${ref}.supabase.co`) {
-      throw new Error("The server Supabase URL must point to the project for this Vercel mode");
+      throw new VercelConfigurationError("SUPABASE_URL", "The server Supabase URL must point to the project for this Vercel mode");
     }
     assertDatabaseProject(env.DATABASE_URL, ref);
   }
-  validateRuntimeEnvironment(normalized, { validateProviderCredentials: false });
+  if (!env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+    throw new VercelConfigurationError("SUPABASE_SERVICE_ROLE_KEY", "The Supabase server key is required");
+  }
+  if (!appBaseUrl) throw new VercelConfigurationError("APP_BASE_URL", "The public app URL is required");
+  try {
+    validateRuntimeEnvironment(normalized, { validateProviderCredentials: false });
+  } catch (error) {
+    if (!(error instanceof Error)) throw error;
+    throw new VercelConfigurationError("RUNTIME_ENVIRONMENT", error.message);
+  }
   return { ...normalized, mode };
 }
 
