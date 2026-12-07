@@ -96,10 +96,10 @@ idle cleanup; concurrent instances still need a separate global connection budge
 Existing rate and concurrency limits remain per instance, so this mode must stay
 protected. No worker, scheduled task, migration or provider endpoint is activated.
 
-Preview requires the explicit Node credentials in the inventory below because the
-existing production validator still requires them even when provider routes are
-blocked. Keep them Preview-scoped and sensitive; never pull or print their values.
-Do not copy Replit identity/connector variables: the function rejects them.
+Both preview modes require the Supabase server URL and service role, database URL,
+`CRITICAL_DATA_PERSISTENCE=database` and the public `AVIASALES_PARTNER_ID`. Stripe,
+Printful, Resend and OpenAI credentials are unnecessary for either mode. Do not copy
+Replit identity/connector variables: the function rejects them.
 `APP_BASE_URL` is derived from the deployment's `VERCEL_URL`. Supply the existing
 public `AVIASALES_PARTNER_ID`; flight search only builds an external handoff URL.
 `API_BACKEND_ORIGIN` is ignored in this mode. Browser Supabase values remain public
@@ -115,7 +115,32 @@ DB connectivity, unknown API routes must return JSON, and guarded routes must re
 503. Keep Vercel Authentication enabled; test protected URLs with authenticated
 `vercel curl`. Do not disable protection to make automated smoke tests pass.
 
-Full production serverless activation requires an isolated writable QA environment,
+## Protected writable QA on ByeBi-dev
+
+`VERCEL_API_MODE=writable-preview` is for testing trip and expense writes before
+Replit is retired. Use a separate protected Vercel project so the existing read-only
+and public deployments keep their own configuration. Never target Production with
+this mode. Keep the four provider switches at the same disabled values as for
+read-only Preview. Real Stripe, Printful, email, model and link-preview requests
+remain blocked. The approved write paths still require the regular authentication,
+validation, ownership and revision checks.
+
+The build checks `VITE_SUPABASE_URL`, and function startup checks both Supabase URLs
+and the PostgreSQL target, against the public ByeBi-dev project reference. Use the
+ByeBi-dev browser publishable key, server service role and shared pooler URL in
+Preview settings. Enter the database password only in Vercel. Use the exact pooler
+host provided by Supabase Connect, `postgres.<dev-project-ref>` and port `6543`.
+Do not populate QA with production data. Check dev schema against the versioned
+migrations and use separate fixture accounts. Before checking writes, confirm the
+host is protected and `/api/health` shows `vercel-writable-preview`.
+
+With a QA account: save a fixture trip, reload its detail, update the plan/notes
+and budget, add expenses, and verify a second user cannot read or edit the private
+trip. Verify login/session refresh and repeat the provider-block checks. Test results
+there are a prerequisite for designing a separate Production activation. The current
+production proxy still depends on Replit; a green Preview build cannot replace it.
+
+Full production serverless activation requires passing the isolated writable QA,
 explicit ownership of one-time Stripe startup jobs and durable email retries,
 sandbox webhook signatures/replays, shared abuse limits, pool sizing and real visitor
 IP verification. No free scheduler or paid service has been provisioned. The existing

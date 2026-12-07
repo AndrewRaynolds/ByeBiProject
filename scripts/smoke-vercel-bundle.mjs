@@ -3,14 +3,18 @@ import { resolve } from "node:path";
 
 // Test the actual emitted bundle in a fresh process with synthetic credentials.
 // Do not inherit host credentials, query a real database, or contact providers.
+const mode = process.argv[2] ?? "readonly-preview";
+if (!["readonly-preview", "writable-preview"].includes(mode)) throw new Error("Invalid preview smoke mode");
+const writable = mode === "writable-preview";
+const qaRef = "zcbyeduaodndmztpgrif";
+const supabaseUrl = writable ? `https://${qaRef}.supabase.co` : "https://supabase.invalid";
 const env = {
-  NODE_ENV: "production", VERCEL_API_MODE: "readonly-preview", VERCEL_ENV: "preview",
+  NODE_ENV: "production", VERCEL_API_MODE: mode, VERCEL_ENV: "preview",
   VERCEL_URL: "offline.vercel.app", CRITICAL_DATA_PERSISTENCE: "database",
-  DATABASE_URL: "postgresql://test:test@127.0.0.1:1/test",
-  SUPABASE_URL: "https://supabase.invalid", SUPABASE_SERVICE_ROLE_KEY: "offline-role",
-  OPENAI_API_KEY: "offline-key", STRIPE_SECRET_KEY: "sk_live_offlinecredential123456",
-  STRIPE_PUBLISHABLE_KEY: "pk_live_offlinecredential123456", STRIPE_WEBHOOK_SECRET: "whsec_offlinecredential123456",
-  PRINTFUL_API_KEY: "offline-key", PRINTFUL_WEBHOOK_SECRET: "offline-printful-token-at-least-32-characters",
+  DATABASE_URL: writable
+    ? `postgresql://postgres.${qaRef}:offline@aws-0-eu-north-1.pooler.supabase.com:6543/postgres`
+    : "postgresql://test:test@127.0.0.1:1/test",
+  SUPABASE_URL: supabaseUrl, VITE_SUPABASE_URL: supabaseUrl, SUPABASE_SERVICE_ROLE_KEY: "offline-role",
   AVIASALES_PARTNER_ID: "offline", MERCHANDISE_SALES_MODE: "disabled", PRINTFUL_CONFIRM_ORDERS: "false",
   TRANSACTIONAL_EMAIL_MODE: "disabled", NEWSLETTER_EMAIL_MODE: "disabled",
 };
@@ -33,16 +37,18 @@ const server = require('node:http').createServer(handler);
   try {
     const health = await fetch(base + '/api/health');
     assert.equal(health.status, 200);
-    assert.equal((await health.json()).runtime, 'vercel-readonly-preview');
+    assert.equal((await health.json()).runtime, ${JSON.stringify(`vercel-${mode}`)});
     assert.equal(health.headers.get('cache-control'), 'no-store');
     const missing = await fetch(base + '/api/missing');
     assert.equal(missing.status, 404); assert.ok(missing.headers.get('content-type').includes('application/json'));
     for (const [path, options] of [
       ['/api/stripe/webhook', { method: 'POST', body: '{}' }],
       ['/api/newsletter/unsubscribe?token=offline', {}],
-      ['/api/trips', { method: 'DELETE' }],
+      ['/api/trips/1/planning/proposal', { method: 'POST' }],
       ['/api/chat/openai-stream', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'Ciao' }) }],
     ]) assert.equal((await fetch(base + path, options)).status, 503);
+    const unauthenticatedSave = await fetch(base + '/api/trips', { method: 'POST' });
+    assert.equal(unauthenticatedSave.status, ${writable ? 401 : 503});
     const planner = { version: 1, brand: 'byebro', partyType: 'bachelor', origin: { canonical: 'Rome' },
       destination: null, startDate: null, endDate: null, participants: null, budgetPerPerson: null, preferences: null,
       status: 'draft', createdAt: '2026-10-01T12:00:00.000Z', updatedAt: '2026-10-01T12:00:00.000Z' };

@@ -30,7 +30,10 @@ function isAbsoluteUrl(
   }
 }
 
-export function validateRuntimeEnvironment(env: RuntimeEnvironment): void {
+export function validateRuntimeEnvironment(
+  env: RuntimeEnvironment,
+  { validateProviderCredentials = true }: { validateProviderCredentials?: boolean } = {},
+): void {
   if (env.NODE_ENV !== "production") return;
 
   const errors: string[] = [];
@@ -39,14 +42,16 @@ export function validateRuntimeEnvironment(env: RuntimeEnvironment): void {
     "DATABASE_URL",
     "SUPABASE_URL",
     "SUPABASE_SERVICE_ROLE_KEY",
+  ];
+  if (validateProviderCredentials) requiredVariables.push(
     "OPENAI_API_KEY",
     "STRIPE_SECRET_KEY",
     "STRIPE_PUBLISHABLE_KEY",
     "STRIPE_WEBHOOK_SECRET",
     "PRINTFUL_API_KEY",
     "PRINTFUL_WEBHOOK_SECRET",
-    "AVIASALES_PARTNER_ID",
-  ] as const;
+  );
+  requiredVariables.push("AVIASALES_PARTNER_ID");
 
   for (const variable of requiredVariables) {
     if (!env[variable]?.trim()) {
@@ -56,19 +61,19 @@ export function validateRuntimeEnvironment(env: RuntimeEnvironment): void {
 
 
   if (
-    env.STRIPE_SECRET_KEY &&
+    validateProviderCredentials && env.STRIPE_SECRET_KEY &&
     !hasUsableCredential(env.STRIPE_SECRET_KEY, ["sk_test_", "sk_live_"])
   ) {
     errors.push("STRIPE_SECRET_KEY appears incomplete or invalid");
   }
   if (
-    env.STRIPE_PUBLISHABLE_KEY &&
+    validateProviderCredentials && env.STRIPE_PUBLISHABLE_KEY &&
     !hasUsableCredential(env.STRIPE_PUBLISHABLE_KEY, ["pk_test_", "pk_live_"])
   ) {
     errors.push("STRIPE_PUBLISHABLE_KEY appears incomplete or invalid");
   }
   if (
-    env.STRIPE_WEBHOOK_SECRET &&
+    validateProviderCredentials && env.STRIPE_WEBHOOK_SECRET &&
     !hasUsableCredential(env.STRIPE_WEBHOOK_SECRET, ["whsec_"])
   ) {
     errors.push("STRIPE_WEBHOOK_SECRET appears incomplete or invalid");
@@ -190,7 +195,7 @@ export function validateRuntimeEnvironment(env: RuntimeEnvironment): void {
   }
 
   if (
-    env.PRINTFUL_WEBHOOK_SECRET &&
+    validateProviderCredentials && env.PRINTFUL_WEBHOOK_SECRET &&
     env.PRINTFUL_WEBHOOK_SECRET.length < 32
   ) {
     errors.push("PRINTFUL_WEBHOOK_SECRET must be at least 32 characters");

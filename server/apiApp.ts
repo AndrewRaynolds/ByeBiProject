@@ -8,10 +8,10 @@ import { getTransactionalEmailStatus } from "./services/transactionalEmail";
 import { getNewsletterDeliveryStatus } from "./services/newsletterEmail";
 import { requestObservability } from "./requestObservability";
 import { getSafeErrorMetadata } from "./safeError";
-import { previewMutationGuard, previewProviderGuard, getPreviewDatabaseFailure } from "./vercelPreview";
+import { createPreviewMutationGuard, previewProviderGuard, getPreviewDatabaseFailure, type VercelPreviewMode } from "./vercelPreview";
 
 // Only the standalone entry owns listen(), startup jobs, signals and interval workers.
-export async function createApiApp(options: { isShuttingDown?: () => boolean; previewReadOnly?: boolean } = {}) {
+export async function createApiApp(options: { isShuttingDown?: () => boolean; previewMode?: VercelPreviewMode } = {}) {
   const app = express();
 
   app.set("trust proxy", 1);
@@ -19,7 +19,7 @@ export async function createApiApp(options: { isShuttingDown?: () => boolean; pr
   app.use(createHttpSecurityMiddleware());
   app.use(requestObservability);
   app.use("/api", (_req, res, next) => { res.setHeader("Cache-Control", "no-store"); next(); });
-  if (options.previewReadOnly) app.use(previewProviderGuard);
+  if (options.previewMode) app.use(previewProviderGuard);
 
   // Stripe webhook route MUST be registered BEFORE express.json()
   // Stripe integration (connector: Stripe)
@@ -54,11 +54,11 @@ export async function createApiApp(options: { isShuttingDown?: () => boolean; pr
   // Now apply JSON middleware for all other routes
   app.use(express.json({ limit: "100kb" }));
   app.use(express.urlencoded({ extended: false, limit: "100kb" }));
-  if (options.previewReadOnly) app.use(previewMutationGuard);
+  if (options.previewMode) app.use(createPreviewMutationGuard(options.previewMode));
   app.get("/api/health", (_req, res) => {
     res.status(200).json({
       status: "ok",
-      ...(options.previewReadOnly ? { runtime: "vercel-readonly-preview" } : {}),
+      ...(options.previewMode ? { runtime: `vercel-${options.previewMode}` } : {}),
       uptimeSeconds: Math.floor(process.uptime()),
     });
   });
@@ -84,7 +84,7 @@ export async function createApiApp(options: { isShuttingDown?: () => boolean; pr
     } catch (error) {
       console.error("Readiness check failed", {
         ...getSafeErrorMetadata(error),
-        ...(options.previewReadOnly ? { connectionFailure: getPreviewDatabaseFailure(error) } : {}),
+        ...(options.previewMode ? { connectionFailure: getPreviewDatabaseFailure(error) } : {}),
       });
       res.status(503).json({ status: "unavailable" });
     }
@@ -100,7 +100,7 @@ export async function createApiApp(options: { isShuttingDown?: () => boolean; pr
   app.use("/api/newsletter", newsletterLimiter);
 
   const server = await registerRoutes(app);
-  if (options.previewReadOnly) {
+  if (options.previewMode) {
     app.use("/api", (_req, res) => res.status(404).json({ message: "API route not found" }));
   }
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {

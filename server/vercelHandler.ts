@@ -12,7 +12,7 @@ async function initialize() {
   // No import of server/index or Vite: no listener, migrations, backfill, timers,
   // signal handlers, managed webhook creation or database writes at cold start.
   const { createApiApp } = await import("./apiApp");
-  return (await createApiApp({ previewReadOnly: true })).app;
+  return (await createApiApp({ previewMode: env.mode })).app;
 }
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
