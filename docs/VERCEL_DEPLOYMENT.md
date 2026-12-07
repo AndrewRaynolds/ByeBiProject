@@ -150,7 +150,8 @@ reference. Configure app origin from `VERCEL_PROJECT_PRODUCTION_URL` or explicit
 Use the production Supabase credentials already supplied to the original protected
 preview, scoped to Production in Vercel. No real data is copied or migrated. The
 Node.js function uses a single connection per instance and verifies the PostgreSQL
-server certificate against the official Supabase CA. The same check applies in writable QA. Prefer the vetted transaction pooler URL for new configuration.
+server certificate against the official Supabase CA. The same check applies in
+writable QA. Prefer the vetted transaction pooler URL for new configuration.
 
 The free UI and API keep login, manual planning, trip saves and owner edits, private
 plans, sharing and expense coordination. External flights, hotels and activities
@@ -180,7 +181,7 @@ Shared traffic limits, database budgets and background workers still require rev
 before enabling additional capabilities. Never enable worker, scheduler or a paid
 service as part of this non-commercial release.
 
-## Environment ownership
+## Environment ownership for a persistent Node API
 
 Use `.env.example` as the full key inventory; supply values in host settings, never Git.
 
@@ -217,7 +218,7 @@ Keep all existing merchandise, Printful and email modes; activation is a separat
   the application tables. Preserve that database and validate all required tables and
   connection access before shutdown; no production migration is part of this change.
 
-## User activation and release gates
+## User activation and release gates for a persistent Node API
 
 1. Import `AndrewRaynolds/ByeBiProject` into the user's Vercel team, root `.`, Other
    preset. Select the migration branch for preview; production branch stays `main`.
@@ -280,6 +281,12 @@ not validate isolated auth, payments or complete removal of Replit.
       browser storage; no tokens/drafts are copied between origins.
 
 ## Rollback
+
+For `core-production`, stage with `--skip-domain` and retain the current Vercel
+deployment ID through cutover. While Replit is still available, the previous
+Vercel deployment can restore service if its Replit readiness check passes.
+After Replit retires, roll back only to a previously verified independent Vercel
+deployment. Keep Supabase and its auth redirect URLs in place in either case.
 
 Before DNS cutover, retain the old DNS records, last known-good Replit deployment and
 matching API configuration. On failed QA, keep traffic on Replit and fix the PR. After

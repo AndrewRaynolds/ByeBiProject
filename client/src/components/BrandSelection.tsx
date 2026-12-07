@@ -2,6 +2,7 @@ import { CardContent } from "@/components/ui/card";
 import { ArrowRight, Users, Heart } from "lucide-react";
 import byebiLogo from "@/assets/byebi-logo.png";
 import { useTranslation } from "@/contexts/LanguageContext";
+import { coreEdition } from "@/lib/coreEdition";
 
 interface BrandSelectionProps {
   onSelectBrand: (brand: 'byebro' | 'byebride') => void;
@@ -92,12 +93,11 @@ export default function BrandSelection({ onSelectBrand }: BrandSelectionProps) {
           </button>
         </div>
 
-        {/* Footer */}
-        <div className="text-center mt-12">
+        {!coreEdition && <div className="text-center mt-12">
           <p className="text-gray-500 text-sm">
             {t('brand.footer')}
           </p>
-        </div>
+        </div>}
       </div>
 
       <style>{`
